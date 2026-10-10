@@ -104,7 +104,7 @@ def main() -> None:
     from src.proprag.PropRAG import PropRAG
     from src.proprag.utils.config_utils import BaseConfig
 
-    work = target / "proprag_bge-m3"
+    work = target / "Qwen3.5-9B-AWQ-4bit_bge-m3"
     config = BaseConfig(
         save_dir=str(target), dataset=None, llm_name="Qwen3.5-9B-AWQ-4bit", llm_base_url="http://127.0.0.1:9999/v1",
         embedding_model_name="bge-m3", embedding_base_url="http://127.0.0.1:12001/v1", embedding_api_key="EMPTY", embedding_dim=1024,
