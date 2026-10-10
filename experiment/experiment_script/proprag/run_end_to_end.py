@@ -51,10 +51,12 @@ def main():
  if owner not in out.parents:raise SystemExit(f'output must be under {owner}')
  items=runtime_items(a.dataset,a.limit);result=out/'items';result.mkdir(parents=True,exist_ok=True);current=contract(a.dataset,items,a.workers)
  existing=out/'run-manifest.json'
+ prior_resume=None
  if existing.is_file():
   old=json.loads(existing.read_text())
   if not same_output_contract(old,current):raise SystemExit('existing output contract differs; use a new output directory')
- resume=None
+  prior_resume=old.get('resume')
+ resume=prior_resume
  if a.resume_from is not None:
   if existing.is_file() and any(result.iterdir()):raise SystemExit('resume-from requires an empty new output directory')
   resume=reuse_prefix(a.resume_from,out,items,current);current['resume']=resume
