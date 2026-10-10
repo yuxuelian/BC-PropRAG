@@ -9,7 +9,7 @@ logger = get_logger(__name__)
 def _get_embedding_model_class(config: BaseConfig, use_cache: bool = True):
     embedding_model_name = config.embedding_model_name
     if embedding_model_name in {"bge-m3", "openai-compatible"}:
-        return OpenAIEmbeddingModel
+        return OpenAIEmbeddingModel(global_config=config)
     if "GritLM" in embedding_model_name:
         from .GritLM import GritLMEmbeddingModel
         return GritLMEmbeddingModel
