@@ -8,7 +8,11 @@ DATASETS=('hotpotqa','musique','two_wiki')
 def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
 def rows(p): return [json.loads(x) for x in p.read_text(encoding='utf8').splitlines() if x.strip()]
 def atomic(path,payload):
- path.parent.mkdir(parents=True,exist_ok=True); tmp=path.with_suffix(path.suffix+'.tmp');tmp.write_text(json.dumps(payload,ensure_ascii=False,indent=2)+'\n',encoding='utf8');tmp.replace(path)
+ def encode(value):
+  if hasattr(value,'item'): return value.item()
+  if hasattr(value,'tolist'): return value.tolist()
+  raise TypeError(f'not JSON serializable: {type(value).__name__}')
+ path.parent.mkdir(parents=True,exist_ok=True); tmp=path.with_suffix(path.suffix+'.tmp');tmp.write_text(json.dumps(payload,ensure_ascii=False,indent=2,default=encode)+'\n',encoding='utf8');tmp.replace(path)
 def paths(dataset):
  root=ROOT/'experiment/shared/02_indexs'/dataset; seal=json.loads((root/'SEALED.json').read_text()); work=root/seal['index_root']; return root,work,seal
 def index_fingerprint(dataset):
