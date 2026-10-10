@@ -18,6 +18,10 @@ def compatible(previous,current):
  keys=('dataset','topology','runtime_gold_access','index_fingerprint','generation')
  return all(previous.get(key)==current.get(key) for key in keys)
 
+def same_output_contract(previous,current):
+ keys=('schema_version','dataset','limit','workers','topology','runtime_gold_access','index_fingerprint','generation','ordered_ids_sha256')
+ return all(previous.get(key)==current.get(key) for key in keys)
+
 def reuse_prefix(source,out,items,current):
  source=source.resolve(); manifest=source/'run-manifest.json'; closed=source/'closed.json'; source_items=source/'items'
  if not manifest.is_file() or not closed.is_file() or not source_items.is_dir():raise SystemExit(f'invalid resume source: {source}')
@@ -49,7 +53,7 @@ def main():
  existing=out/'run-manifest.json'
  if existing.is_file():
   old=json.loads(existing.read_text())
-  if old!=current and old.get('resume')!=current.get('resume'):raise SystemExit('existing output contract differs; use a new output directory')
+  if not same_output_contract(old,current):raise SystemExit('existing output contract differs; use a new output directory')
  resume=None
  if a.resume_from is not None:
   if existing.is_file() and any(result.iterdir()):raise SystemExit('resume-from requires an empty new output directory')
