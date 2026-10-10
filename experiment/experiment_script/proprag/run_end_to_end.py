@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Dataset-local, resumable, Gold-blind PropRAG retrieval and QA runner."""
 from __future__ import annotations
-import argparse,hashlib,json,time
+import argparse,hashlib,json,shutil,time
 from concurrent.futures import FIRST_COMPLETED,ThreadPoolExecutor,wait
 from pathlib import Path
 from openai import OpenAI
@@ -11,14 +11,51 @@ def done(p):
  try:return json.loads(p.read_text()).get('status')=='success'
  except:return False
 
+def contract(dataset,items,workers):
+ return {'schema_version':3,'dataset':dataset,'limit':len(items),'workers':workers,'topology':'one_dataset_local_shared_read_only_rag_index; worker_local_beam_search_and_openai_client','runtime_gold_access':'none','index_fingerprint':index_fingerprint(dataset),'generation':{'endpoint':'http://127.0.0.1:9999/v1','model':'Qwen3.5-9B-AWQ-4bit','temperature':0,'max_tokens':4000,'enable_thinking':False},'ordered_ids_sha256':hashlib.sha256('\n'.join(x['id'] for x in items).encode()).hexdigest()}
+
+def compatible(previous,current):
+ keys=('dataset','topology','runtime_gold_access','index_fingerprint','generation')
+ return all(previous.get(key)==current.get(key) for key in keys)
+
+def reuse_prefix(source,out,items,current):
+ source=source.resolve(); manifest=source/'run-manifest.json'; closed=source/'closed.json'; source_items=source/'items'
+ if not manifest.is_file() or not closed.is_file() or not source_items.is_dir():raise SystemExit(f'invalid resume source: {source}')
+ previous=json.loads(manifest.read_text()); state=json.loads(closed.read_text())
+ if state.get('status')!='closed' or not compatible(previous,current):raise SystemExit('resume source contract is incompatible or not closed')
+ source_limit=int(previous.get('limit',0))
+ if source_limit<1 or source_limit>len(items):raise SystemExit('resume source is not a valid canonical prefix')
+ source_ids=[x['id'] for x in runtime_items(current['dataset'],source_limit)]
+ if previous.get('ordered_ids_sha256')!=hashlib.sha256('\n'.join(source_ids).encode()).hexdigest():raise SystemExit('resume source ordered-ID hash mismatch')
+ if state.get('completed')!=source_limit:raise SystemExit('resume source is incomplete')
+ destination=out/'items'; reused=[]
+ for item in items[:source_limit]:
+  src=source_items/f"{item['id']}.json"
+  if not done(src):raise SystemExit(f'missing valid source item: {src}')
+  row=json.loads(src.read_text())
+  if row.get('query_id')!=item['id'] or row.get('question')!=item['question']:raise SystemExit(f'source item contract mismatch: {src}')
+  dst=destination/src.name
+  if dst.exists() and not done(dst):raise SystemExit(f'destination has malformed item: {dst}')
+  if not dst.exists():shutil.copy2(src,dst)
+  reused.append(item['id'])
+ return {'source_run_dir':str(source),'reused_count':len(reused),'reused_ordered_ids_sha256':hashlib.sha256('\n'.join(reused).encode()).hexdigest()}
+
 def main():
- ap=argparse.ArgumentParser();ap.add_argument('--dataset',choices=DATASETS,required=True);ap.add_argument('--output-dir',type=Path,required=True);ap.add_argument('--limit',type=int,required=True,choices=(1,10,100,1000));ap.add_argument('--workers',type=int,default=5);a=ap.parse_args()
+ ap=argparse.ArgumentParser();ap.add_argument('--dataset',choices=DATASETS,required=True);ap.add_argument('--output-dir',type=Path,required=True);ap.add_argument('--limit',type=int,required=True,choices=(1,10,100,1000));ap.add_argument('--workers',type=int,default=5);ap.add_argument('--resume-from',type=Path,default=None,help='closed compatible canonical-prefix run to reuse into a new full output root');a=ap.parse_args()
  if a.workers<1:raise SystemExit('workers must be positive')
  out=a.output_dir.resolve();owner=(ROOT/'experiment/experiment_results/proprag-main-2026-10-10').resolve()
  if owner not in out.parents:raise SystemExit(f'output must be under {owner}')
- items=runtime_items(a.dataset,a.limit);result=out/'items';result.mkdir(parents=True,exist_ok=True)
- atomic(out/'run-manifest.json',{'schema_version':2,'dataset':a.dataset,'limit':a.limit,'workers':a.workers,'topology':'one_dataset_local_shared_read_only_rag_index; worker_local_beam_search_and_openai_client','runtime_gold_access':'none','index_fingerprint':index_fingerprint(a.dataset),'generation':{'endpoint':'http://127.0.0.1:9999/v1','model':'Qwen3.5-9B-AWQ-4bit','temperature':0,'max_tokens':4000,'enable_thinking':False},'ordered_ids_sha256':hashlib.sha256('\n'.join(x['id'] for x in items).encode()).hexdigest()})
- pending=[x for x in items if not done(result/f"{x['id']}.json")];print(f'pending={len(pending)}/{len(items)} workers={a.workers}',flush=True)
+ items=runtime_items(a.dataset,a.limit);result=out/'items';result.mkdir(parents=True,exist_ok=True);current=contract(a.dataset,items,a.workers)
+ existing=out/'run-manifest.json'
+ if existing.is_file():
+  old=json.loads(existing.read_text())
+  if old!=current and old.get('resume')!=current.get('resume'):raise SystemExit('existing output contract differs; use a new output directory')
+ resume=None
+ if a.resume_from is not None:
+  if existing.is_file() and any(result.iterdir()):raise SystemExit('resume-from requires an empty new output directory')
+  resume=reuse_prefix(a.resume_from,out,items,current);current['resume']=resume
+ atomic(out/'run-manifest.json',current)
+ pending=[x for x in items if not done(result/f"{x['id']}.json")];print(f'pending={len(pending)}/{len(items)} reused={0 if resume is None else resume["reused_count"]} workers={a.workers}',flush=True)
  # Exactly one dataset-local RAG/index. Query-local beam finder state is created
  # inside PropRAG.graph_search_with_proposition_entities for each worker task.
  rag=load_rag(a.dataset)
