@@ -112,6 +112,10 @@ def main() -> None:
         synonymy_edge_query_batch_size=512, synonymy_edge_key_batch_size=4096, force_index_from_scratch=True,
         force_openie_from_scratch=False, save_openie=False, use_propositions=True,
     )
+    # BaseConfig reads the repository's optional OpenRouter key file during
+    # initialization.  This run targets a local OpenAI-compatible endpoint,
+    # which requires only a non-empty placeholder credential.
+    config.api_key = "EMPTY"
     rag = PropRAG(global_config=config)
     if Path(rag.working_dir) != work:
         raise RuntimeError(f"unexpected index work directory: {rag.working_dir}")
