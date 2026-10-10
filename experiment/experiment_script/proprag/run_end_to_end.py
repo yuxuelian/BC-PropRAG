@@ -45,8 +45,8 @@ def reuse_prefix(source,out,items,current):
  return {'source_run_dir':str(source),'reused_count':len(reused),'reused_ordered_ids_sha256':hashlib.sha256('\n'.join(reused).encode()).hexdigest()}
 
 def main():
- ap=argparse.ArgumentParser();ap.add_argument('--dataset',choices=DATASETS,required=True);ap.add_argument('--output-dir',type=Path,required=True);ap.add_argument('--limit',type=int,required=True,choices=(1,10,100,1000));ap.add_argument('--workers',type=int,default=5);ap.add_argument('--resume-from',type=Path,default=None,help='closed compatible canonical-prefix run to reuse into a new full output root');a=ap.parse_args()
- if a.workers<1:raise SystemExit('workers must be positive')
+ ap=argparse.ArgumentParser();ap.add_argument('--dataset',choices=DATASETS,required=True);ap.add_argument('--output-dir',type=Path,required=True);ap.add_argument('--limit',type=int,required=True,choices=(1,10,100,1000));ap.add_argument('--workers',type=int,default=5);ap.add_argument('--max-query-retries',type=int,default=3);ap.add_argument('--resume-from',type=Path,default=None,help='closed compatible canonical-prefix run to reuse into a new full output root');a=ap.parse_args()
+ if a.workers<1 or a.max_query_retries<0:raise SystemExit('workers/retries must be non-negative')
  out=a.output_dir.resolve();owner=(ROOT/'experiment/experiment_results/proprag-main-2026-10-10').resolve()
  if owner not in out.parents:raise SystemExit(f'output must be under {owner}')
  items=runtime_items(a.dataset,a.limit);result=out/'items';result.mkdir(parents=True,exist_ok=True);current=contract(a.dataset,items,a.workers)
@@ -68,8 +68,15 @@ def main():
   keys=[rag.passage_node_keys[int(i)] for i in ids[:10]];passages=[rag.chunk_embedding_store.get_row(k)['content'] for k in keys]
   prompt='Use the following retrieved Wikipedia passages to answer the question. Return only `Answer: <concise answer>`.\n\n'+''.join(f'Wikipedia Title: {p}\n\n' for p in passages)+f'Question: {item["question"]}\nAnswer:'
   client=OpenAI(base_url='http://127.0.0.1:9999/v1',api_key='EMPTY',timeout=6000)
-  response=client.chat.completions.create(model='Qwen3.5-9B-AWQ-4bit',messages=[{'role':'user','content':prompt}],temperature=0,max_tokens=4000,extra_body={'enable_thinking':False,'chat_template_kwargs':{'enable_thinking':False}});text=response.choices[0].message.content or '';answer=text.split('Answer:',1)[-1].strip() if 'Answer:' in text else text.strip();usage=response.usage
-  row={'status':'success','query_id':item['id'],'question':item['question'],'answer':answer,'retrieved_passage_keys':keys,'retrieved_scores':[float(x) for x in scores[:10]],'retrieval':{'paths':paths,'entities':[(str(k),[float(v) for v in vs]) for k,vs in entities]},'resource':{'wall_seconds':time.perf_counter()-started,'llm_calls':1,'prompt_tokens':getattr(usage,'prompt_tokens',None),'completion_tokens':getattr(usage,'completion_tokens',None),'total_tokens':getattr(usage,'total_tokens',None),'context_characters':sum(map(len,passages))},'runtime_gold_access':'none'};atomic(result/f"{item['id']}.json",row);return item['id']
+  error=None
+  for attempt in range(a.max_query_retries+1):
+   try:
+    response=client.chat.completions.create(model='Qwen3.5-9B-AWQ-4bit',messages=[{'role':'user','content':prompt}],temperature=0,max_tokens=4000,extra_body={'enable_thinking':False,'chat_template_kwargs':{'enable_thinking':False}});text=response.choices[0].message.content or '';answer=text.split('Answer:',1)[-1].strip() if 'Answer:' in text else text.strip();usage=response.usage
+    row={'status':'success','query_id':item['id'],'question':item['question'],'answer':answer,'retrieved_passage_keys':keys,'retrieved_scores':[float(x) for x in scores[:10]],'retrieval':{'paths':paths,'entities':[(str(k),[float(v) for v in vs]) for k,vs in entities]},'resource':{'wall_seconds':time.perf_counter()-started,'llm_calls':attempt+1,'prompt_tokens':getattr(usage,'prompt_tokens',None),'completion_tokens':getattr(usage,'completion_tokens',None),'total_tokens':getattr(usage,'total_tokens',None),'context_characters':sum(map(len,passages))},'runtime_gold_access':'none'};atomic(result/f"{item['id']}.json",row);return item['id']
+   except Exception as exc:
+    error=exc
+    if attempt<a.max_query_retries: time.sleep(2**attempt)
+  atomic(out/'failed'/f"{item['id']}.json",{'status':'failed','query_id':item['id'],'error':repr(error),'attempts':a.max_query_retries+1});raise RuntimeError(f'query failed after retries: {item["id"]}: {error!r}')
  with ThreadPoolExecutor(max_workers=min(a.workers,len(pending) or 1)) as pool:
   it=iter(pending);futures={}
   for _ in range(min(a.workers,len(pending))):
