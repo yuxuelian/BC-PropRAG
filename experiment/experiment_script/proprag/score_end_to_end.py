@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline-only Gold scorer for completed PropRAG item artifacts."""
 from __future__ import annotations
-import argparse,hashlib,json
+import argparse,json
 from collections import Counter
 from pathlib import Path
 from runner_support import ROOT,DATASETS,atomic,rows
@@ -10,7 +10,7 @@ def norm(x):
  return ' '.join(re.sub(r'\b(a|an|the)\b',' ',re.sub(f'[{re.escape(string.punctuation)}]',' ',x.lower())).split())
 def f1(a,b):
  aa,bb=norm(a).split(),norm(b).split(); common=sum((Counter(aa)&Counter(bb)).values());return 0 if not common else 2*common/(len(aa)+len(bb))
-def pkey(title,text):return 'chunk-'+hashlib.md5(f'{title}\n{text}'.encode()).hexdigest()
+def pkey(title,text):return 'chunk-'+f'{title}\n{text}'
 def main():
  ap=argparse.ArgumentParser();ap.add_argument('--dataset',choices=DATASETS,required=True);ap.add_argument('--run-dir',type=Path,required=True);a=ap.parse_args();run=a.run_dir.resolve()
  if not (run/'closed.json').is_file():raise SystemExit('runtime not closed')
