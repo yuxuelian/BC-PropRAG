@@ -5,6 +5,8 @@ Generated runtime artifacts remain untracked under `experiment/experiment_result
 | Time (UTC) | Experiment | Stage | Requested/completed | Metric summary | Run directory | Commit/config | Status |
 |---|---|---:|---:|---|---|---|---|
 | 2026-10-10T00:00:00Z | proprag-main-2026-10-10 | smoke-1 | 1/1 | `/home/kaibo/PropRAG/experiment/experiment_results/proprag-main-2026-10-10/smoke-1/hotpotqa/offline-metrics.json` | `/home/kaibo/PropRAG/experiment/experiment_results/proprag-main-2026-10-10/smoke-1/hotpotqa` | `725192f`; HotpotQA canonical item 1; sealed PropRAG/bge-m3 index; Qwen3.5-9B-AWQ-4bit local endpoint | passed wiring / diagnostic metrics only |
+| 2026-10-10T00:00:00Z | proprag-main-2026-10-10-concurrent-C1 | smoke-1 | 1/1 | `/home/kaibo/PropRAG/experiment/experiment_results/proprag-main-2026-10-10/concurrent-C1-f9b6ff6/smoke-1/hotpotqa/offline-metrics.json` | `/home/kaibo/PropRAG/experiment/experiment_results/proprag-main-2026-10-10/concurrent-C1-f9b6ff6/smoke-1/hotpotqa` | `e7a2c11`; worker-local beam-search state; `workers=5`; canonical item 1 | passed wiring / diagnostic metrics only |
+| 2026-10-10T00:00:00Z | proprag-main-2026-10-10-concurrent-C1 | smoke-10 | 10/10 | `/home/kaibo/PropRAG/experiment/experiment_results/proprag-main-2026-10-10/concurrent-C1-f9b6ff6/smoke-10/hotpotqa/offline-metrics.json` | `/home/kaibo/PropRAG/experiment/experiment_results/proprag-main-2026-10-10/concurrent-C1-f9b6ff6/smoke-10/hotpotqa` | `e7a2c11`; worker-local beam-search state; `workers=5`; canonical items 1–10 | passed |
 
 ## Smoke-1 audit
 
@@ -14,3 +16,11 @@ Generated runtime artifacts remain untracked under `experiment/experiment_result
 - Mechanism: PropRAG emitted 10 retrieved passage keys, five beam paths, five linked entities, then produced one final-answer-only local QA response.
 - Diagnostic output: EM 0.0; Token-F1 0.4; Recall@10 0.0; full-evidence@10 0.0; 1 QA call; 1,613 tokens; 1.20 s wall time.
 - Gold was read only by the offline scorer after `closed.json` existed. Smoke-1 does not make a quality selection.
+
+## Concurrent candidate C1 audit
+
+- Candidate commit: `e7a2c11 Isolate PropRAG query state for concurrent workers`.
+- Scope: a new `BeamSearchPathFinder` is allocated per query; its active/subgraph state, cache and parameters are worker-local. Shared sealed graph, embedding arrays, stores, and corpus/index mappings remain read-only and are loaded exactly once for the dataset. Dense query-result mutation on the shared RAG object was removed.
+- Smoke-1: 1/1, one local QA call; Gold-free artifact; EM 0.0, F1 0.4, Recall@10 0.5, full evidence@10 0.0 (diagnostic only).
+- Smoke-10: 10/10 unique canonical IDs, no failed records and no Gold fields in any runtime artifact; each item emitted ten passages/five paths and one QA call. EM 0.7, Token-F1 0.9, Recall@10 0.9, full evidence@10 0.8; 19,050 tokens; summed per-item wall time 33.67 s.
+- `run-manifest.json` records `workers=5` and one dataset-local shared read-only RAG/index topology. The canonical ordered-ID SHA-256 matches the supplied HotpotQA first-10 prefix.
