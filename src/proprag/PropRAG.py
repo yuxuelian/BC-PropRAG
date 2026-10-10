@@ -1153,8 +1153,6 @@ class PropRAG:
             - A numpy array of the normalized similarity scores for the corresponding
               documents.
         """
-        if query in self.query_proposition_scores:
-            return self.query_proposition_scores[query]
         query_embedding = self.query_to_embedding['passage'].get(query, None)
         if query_embedding is None:
             query_embedding = self.embedding_model.batch_encode([query], # batch_encode expects a list
@@ -1168,8 +1166,9 @@ class PropRAG:
         query_doc_scores = min_max_normalize(query_doc_scores)
 
         if no_sort:
-            self.query_proposition_scores[query] = (np.arange(len(query_doc_scores)), query_doc_scores)
-            return self.query_proposition_scores[query]
+            # Query-level retrieval state must stay worker-local; caching this
+            # mutable result on the shared dataset index races under --workers.
+            return np.arange(len(query_doc_scores)), query_doc_scores
 
         sorted_doc_ids = np.argsort(query_doc_scores)[::-1]
         sorted_doc_scores = query_doc_scores[sorted_doc_ids.tolist()]
@@ -1512,10 +1511,14 @@ class PropRAG:
 
         passage_weights = np.where(np.isnan(passage_weights), 0, passage_weights)
 
-        paths, other_candidates, initial_paths = self.beam_search.find_paths(query)
+        # A finder owns query-local graph/subgraph state and caches.  Keep the
+        # sealed graph/index shared read-only while allocating this lightweight
+        # state per query rather than mutating ``self.beam_search``.
+        beam_search = BeamSearchPathFinder(self, beam_width=200, max_path_length=1, embedding_combination="average")
+        paths, other_candidates, initial_paths = beam_search.find_paths(query)
         paths = paths[:20] 
 
-        top_entities_and_scores = self.beam_search.get_entities_from_paths(paths)[:40] 
+        top_entities_and_scores = beam_search.get_entities_from_paths(paths)[:40]
         for entity_key, scores in top_entities_and_scores:
             if entity_key in self.node_name_to_vertex_idx:
                  phrase_id = self.node_name_to_vertex_idx[entity_key]
@@ -1596,29 +1599,23 @@ class PropRAG:
         
         sub_to_name = {i: v for v, i in subgraph_node_name_to_vertex_idx.items()}
         
-        original_graph = self.beam_search.active_graph
-        original_beam_width = self.beam_search.beam_width
-        original_path_length = self.beam_search.max_path_length
-        original_node_name_to_vertex_idx = self.beam_search.node_name_to_vertex_idx
-        original_second_stage_filter_k = self.beam_search.second_stage_filter_k
-        
-        self.beam_search.active_graph = subgraph
+        beam_search.active_graph = subgraph
         # self.beam_search.beam_width = 4
         # self.beam_search.max_path_length = 3 
         # self.beam_search.second_stage_filter_k=40
 
-        self.beam_search.beam_width=self.global_config.beam_width
-        self.beam_search.max_path_length=self.global_config.max_path_length
-        self.beam_search.second_stage_filter_k=self.global_config.second_stage_filter_k
-        self.beam_search.set_node_name_to_vertex_idx(subgraph_node_name_to_vertex_idx)
-        self.beam_search.clear_caches()
+        beam_search.beam_width=self.global_config.beam_width
+        beam_search.max_path_length=self.global_config.max_path_length
+        beam_search.second_stage_filter_k=self.global_config.second_stage_filter_k
+        beam_search.set_node_name_to_vertex_idx(subgraph_node_name_to_vertex_idx)
+        beam_search.clear_caches()
         
         final_focused_paths, final_other_candidates, final_initial_paths = [], [], []
         final_focused_entities_and_scores = []
 
         try:
             try:
-                focused_paths_iter2, other_candidates_iter2, initial_paths_iter2 = self.beam_search.find_paths(query, prop_set=top_proposition_keys)
+                focused_paths_iter2, other_candidates_iter2, initial_paths_iter2 = beam_search.find_paths(query, prop_set=top_proposition_keys)
                 final_focused_paths = focused_paths_iter2[:5]
                 final_other_candidates = other_candidates_iter2
                 final_initial_paths = initial_paths_iter2
@@ -1627,9 +1624,9 @@ class PropRAG:
                 logger.warning(f"Error finding paths in focused subgraph: {str(e)}. Using first iteration results.")
                 return first_ppr_doc_ids, first_ppr_doc_scores, paths[:5], top_entities_and_scores, other_candidates
             
-            focused_entities_and_scores_iter2 = self.beam_search.get_entities_from_paths(final_focused_paths)[:5]
+            focused_entities_and_scores_iter2 = beam_search.get_entities_from_paths(final_focused_paths)[:5]
             final_focused_entities_and_scores = focused_entities_and_scores_iter2
-            initial_entities_and_scores_iter2 = self.beam_search.get_entities_from_paths(final_initial_paths)[:5]
+            initial_entities_and_scores_iter2 = beam_search.get_entities_from_paths(final_initial_paths)[:5]
 
             sub_phrase_weights = np.zeros(subgraph.vcount())
             initial_sub_phrase_weights = np.zeros(subgraph.vcount())
@@ -1712,12 +1709,8 @@ class PropRAG:
             final_doc_ids = np.argsort(final_doc_scores)[::-1]
             final_doc_scores_sorted = final_doc_scores[final_doc_ids]
         finally:
-            self.beam_search.active_graph = original_graph
-            self.beam_search.beam_width = original_beam_width
-            self.beam_search.max_path_length = original_path_length
-            self.beam_search.second_stage_filter_k = original_second_stage_filter_k
-            self.beam_search.set_node_name_to_vertex_idx(original_node_name_to_vertex_idx)
-            self.beam_search.clear_caches()
+            # ``beam_search`` is query-local and discarded after this request.
+            beam_search.clear_caches()
         
         assert len(final_doc_ids) == len(self.passage_node_idxs), \
             f"Doc prob length {len(final_doc_ids)} != corpus length {len(self.passage_node_idxs)}"
