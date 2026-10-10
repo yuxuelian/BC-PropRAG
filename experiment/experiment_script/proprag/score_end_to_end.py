@@ -14,7 +14,7 @@ def pkey(title,text):return 'chunk-'+hashlib.md5(f'{title}\n{text}'.encode()).he
 def main():
  ap=argparse.ArgumentParser();ap.add_argument('--dataset',choices=DATASETS,required=True);ap.add_argument('--run-dir',type=Path,required=True);a=ap.parse_args();run=a.run_dir.resolve()
  if not (run/'closed.json').is_file():raise SystemExit('runtime not closed')
- gold_answers={x['id']:x.get('answers',[]) for x in rows(ROOT/'experiment/shared/00_1000_query'/f'{a.dataset}.jsonl')};gold_ev={x['id']:{pkey(y['title'],y['text']) for y in (x.get('official_evidence') or {}).get('evidence',[])} for x in rows(ROOT/'experiment/shared/00_1000_query'/f'{a.dataset}.official_gold_evidence.jsonl')}
+ gold_answers={x['id']:x.get('answers',[]) for x in rows(ROOT/'experiment/shared/00_1000_query'/f'{a.dataset}.jsonl')};gold_ev={x['id']:{pkey(y['title'],y['text']) for y in (x.get('gold_evidence') or {}).get('evidence',[])} for x in rows(ROOT/'experiment/shared/00_1000_query'/f'{a.dataset}.official_gold_evidence.jsonl')}
  out=[]
  for p in sorted((run/'items').glob('*.json')):
   x=json.loads(p.read_text());qid=x['query_id']; pred=x['answer'];answers=gold_answers[qid]; ev=gold_ev.get(qid,set());got=set(x['retrieved_passage_keys']);out.append({'query_id':qid,'em':max([norm(pred)==norm(z) for z in answers],default=False),'token_f1':max([f1(pred,z) for z in answers],default=0),'recall_at_10':len(got&ev)/len(ev) if ev else None,'full_evidence_at_10':bool(ev and ev<=got),'gold_evidence_count':len(ev),'resource':x['resource']})
