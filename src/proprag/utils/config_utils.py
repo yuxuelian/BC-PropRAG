@@ -121,6 +121,12 @@ class BaseConfig:
         default=4,
         metadata={"help": "Batch size of calling embedding model."}
     )
+    # OpenAI-compatible embedding service settings.  These keep sealed-index
+    # construction client-only and avoid loading a duplicate local encoder.
+    embedding_base_url: Optional[str] = field(default=None)
+    embedding_api_key: str = field(default="EMPTY")
+    embedding_dim: int = field(default=1024)
+    embedding_timeout: float = field(default=6000)
     embedding_return_as_normalized: bool = field(
         default=True,
         metadata={"help": "Whether to normalize encoded embeddings not."}

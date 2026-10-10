@@ -2,6 +2,7 @@ from .Contriever import ContrieverModel
 from .base import EmbeddingConfig, BaseEmbeddingModel
 from .GritLM import GritLMEmbeddingModel
 from .NVEmbedV2 import NVEmbedV2EmbeddingModel, CacheNVEmbedV2EmbeddingModel
+from .OpenAIEmbedding import OpenAIEmbeddingModel
 from ..utils.config_utils import BaseConfig
 from ..utils.logging_utils import get_logger
 
@@ -10,6 +11,8 @@ logger = get_logger(__name__)
 
 def _get_embedding_model_class(config: BaseConfig, use_cache: bool = True):
     embedding_model_name = config.embedding_model_name
+    if embedding_model_name in {"bge-m3", "openai-compatible"}:
+        return OpenAIEmbeddingModel
     if "GritLM" in embedding_model_name:
         return GritLMEmbeddingModel
     elif "NV-Embed-v2" in embedding_model_name:
