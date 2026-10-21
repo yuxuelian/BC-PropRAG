@@ -31,7 +31,10 @@ def runtime_items(dataset,limit):
  if len(items)!=limit or len({x['id'] for x in items})!=len(items): raise ValueError('invalid runtime selection')
  return items
 def load_rag(dataset):
- import sys
+ import sys,os
+ # BaseLLM constructs a default config before receiving the explicit local
+ # config; supply a non-secret placeholder without reading provider keys.
+ os.environ.setdefault('OPENAI_API_KEY','EMPTY')
  sys.path.insert(0,str(ROOT))
  from src.proprag.PropRAG import PropRAG
  from src.proprag.utils.config_utils import BaseConfig
