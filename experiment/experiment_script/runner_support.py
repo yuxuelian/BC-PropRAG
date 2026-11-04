@@ -15,9 +15,10 @@ def atomic(path,payload):
  path.parent.mkdir(parents=True,exist_ok=True); tmp=path.with_suffix(path.suffix+'.tmp');tmp.write_text(json.dumps(payload,ensure_ascii=False,indent=2,default=encode)+'\n',encoding='utf8');tmp.replace(path)
 def paths(dataset):
  root=ROOT/'experiment/shared/02_indexs'/dataset; seal=json.loads((root/'SEALED.json').read_text()); work=root/seal['index_root']
- from qwen_source import validate_binding
  report=json.loads((root/'index_build_report.json').read_text())
- validate_binding(report.get('source_binding',{}),dataset)
+ binding=report.get('source_binding',{})
+ if binding.get('schema')!='bg-openie-source-v1' or binding.get('dataset')!=dataset: raise ValueError('invalid BG source binding')
+ if sha(Path(binding['source_openie']))!=binding['source_openie_sha256'] or sha(Path(binding['source_seal']))!=binding['source_seal_sha256']: raise ValueError('BG source fingerprint mismatch')
  if sha(root/'index_build_report.json')!=seal['build_report_sha256']: raise ValueError('build report checksum mismatch')
  for rel,digest in seal['files'].items():
   path=root/rel
@@ -27,7 +28,7 @@ def index_fingerprint(dataset):
  root,_,seal=paths(dataset); return {'sealed_sha256':sha(root/'SEALED.json'),'build_report_sha256':sha(root/'index_build_report.json'),'files':seal['files']}
 def runtime_items(dataset,limit):
  if limit not in (1,10,100,1000): raise ValueError('limit must be 1, 10, 100, or 1000')
- items=[{'id':r['id'],'question':r['question']} for r in rows(ROOT/'experiment/shared/01_corpora'/dataset/'runtime.jsonl')[:limit]]
+ items=[{'id':r['id'],'question':r['question']} for r in rows(ROOT/'experiment/shared/00_1000_query'/f'{dataset}.jsonl')[:limit]]
  if len(items)!=limit or len({x['id'] for x in items})!=len(items): raise ValueError('invalid runtime selection')
  return items
 def load_rag(dataset):

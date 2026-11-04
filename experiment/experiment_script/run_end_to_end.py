@@ -67,14 +67,14 @@ def main():
  rag=load_rag(a.dataset)
  def one(item):
   started=time.perf_counter();ids,scores,paths,entities,_=rag.graph_search_with_proposition_entities(item['question'],link_top_k=rag.global_config.linking_top_k,passage_node_weight=rag.global_config.passage_node_weight,two_stage_processing=True,focus_top_k=50)
-  keys=[rag.passage_node_keys[int(i)] for i in ids[:10]];passages=[rag.chunk_embedding_store.get_row(k)['content'] for k in keys]
+  keys=[rag.passage_node_keys[int(i)] for i in ids[:50]];passages=[rag.chunk_embedding_store.get_row(k)['content'] for k in keys[:10]]
   prompt='Use the following retrieved Wikipedia passages to answer the question. Return only `Answer: <concise answer>`.\n\n'+''.join(f'Wikipedia Title: {p}\n\n' for p in passages)+f'Question: {item["question"]}\nAnswer:'
   client=OpenAI(base_url='http://127.0.0.1:9999/v1',api_key='EMPTY',timeout=6000)
   error=None
   for attempt in range(a.max_query_retries+1):
    try:
     response=client.chat.completions.create(model='Qwen3.5-9B-AWQ-4bit',messages=[{'role':'user','content':prompt}],temperature=0,max_tokens=4000,extra_body={'enable_thinking':False,'chat_template_kwargs':{'enable_thinking':False}});text=response.choices[0].message.content or '';answer=text.split('Answer:',1)[-1].strip() if 'Answer:' in text else text.strip();usage=response.usage
-    row={'status':'success','query_id':item['id'],'question':item['question'],'answer':answer,'retrieved_passage_keys':keys,'retrieved_scores':[float(x) for x in scores[:10]],'retrieval':{'paths':paths,'entities':[(str(k),[float(v) for v in vs]) for k,vs in entities]},'resource':{'wall_seconds':time.perf_counter()-started,'llm_calls':attempt+1,'prompt_tokens':getattr(usage,'prompt_tokens',None),'completion_tokens':getattr(usage,'completion_tokens',None),'total_tokens':getattr(usage,'total_tokens',None),'context_characters':sum(map(len,passages))},'runtime_gold_access':'none'};atomic(result/f"{item['id']}.json",row);return item['id']
+    row={'status':'success','query_id':item['id'],'question':item['question'],'answer':answer,'retrieved_passage_keys':keys,'retrieved_scores':[float(x) for x in scores[:50]],'retrieval':{'paths':paths,'entities':[(str(k),[float(v) for v in vs]) for k,vs in entities]},'resource':{'wall_seconds':time.perf_counter()-started,'llm_calls':attempt+1,'prompt_tokens':getattr(usage,'prompt_tokens',None),'completion_tokens':getattr(usage,'completion_tokens',None),'total_tokens':getattr(usage,'total_tokens',None),'context_characters':sum(map(len,passages))},'runtime_gold_access':'none'};atomic(result/f"{item['id']}.json",row);return item['id']
    except Exception as exc:
     error=exc
     if attempt<a.max_query_retries: time.sleep(2**attempt)
