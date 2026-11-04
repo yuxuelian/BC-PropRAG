@@ -33,7 +33,8 @@ def answer_scores(prediction, answers):
     return float(em), max((f1(a) for a in answers), default=0.0)
 
 def chunk_id(title, text):
-    return 'chunk-' + hashlib.md5((title + '\n' + text).encode()).hexdigest()
+    # PropRAG's compute_mdhash_id currently uses the literal passage as its key.
+    return 'chunk-' + title + '\n' + text
 
 def score_evidence(ranking, gold, k):
     ranking = list(dict.fromkeys(ranking))
