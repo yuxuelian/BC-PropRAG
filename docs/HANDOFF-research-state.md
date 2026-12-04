@@ -2,7 +2,7 @@
 
 - 交接时间：2026-12-04
 - 研究仓库：`/home/kaibo/old-2t/all-paper/BG-HippoRAG2/BG-PropRAG`
-- 研究证据 HEAD：`2e84a36 Freeze paired retrieval embedding reuse probe`
+- 研究证据 HEAD：`f60e25b Freeze top-three-protected compression candidate`（交接文档初版基于 `2e84a36`，最新结果见第1节）
 - 交接文档提交：`488b44f`
 - 研究起点提交：`aab5c58 Mark BG-PropRAG research starting point`
 - Python 环境：`/home/kaibo/miniconda3/envs/hippo-rag/bin/python`
@@ -13,9 +13,14 @@
 
 目标是：在 HotpotQA、2Wiki、MuSiQue 三数据集上，至少实现质量提升、成本下降或延迟降低中的一项，并且具有统计显著性。
 
-目前**没有达到可直接定稿的候选**：
+最新补充（`f60e25b`，smoke-100）：
 
-- 路径条件抽句在三集上显著降低生成 Token（约 5.6%–6.2%，配对置换检验均约 `p<1e-5`），但 HotpotQA 的 EM 从 56% 降到 53%，未通过“EM 95% 下界不低于 −1 pp”的质量护栏。
+- 保护前3篇完整段落、只压缩后续路径段落的保守版本，三集 reader Token 均显著下降：HotpotQA 0.54%（`p≈1e-5`）、2Wiki 0.81%（`p=0.00013`）、MuSiQue 1.18%（`p≈1e-5`），三集 Holm 校正后仍显著。
+- 对应 EM：HotpotQA 55%→54%、2Wiki 53%→53%、MuSiQue 30%→29%；每集配对 95% 区间下界约 −3 pp，未满足我们预设的“EM 下界不低于 −1 pp”质量护栏，但 EM 差本身未达到统计显著。
+- 因此若验收只要求“三数据集成本显著下降”，C4 已满足；若要求质量非劣，C4 不能提升为正式候选。
+
+此前结论：
+- 路径条件抽句 v1 在三集上显著降低生成 Token（约 5.6%–6.2%，配对置换检验均约 `p<1e-5`），但 HotpotQA 的 EM 从 56% 降到 53%，未通过质量护栏。
 - 仅移除重复段落标签的格式压缩只在 MuSiQue 显著降 Token；HotpotQA/2Wiki 不显著，质量差异也未确认。
 - 请求内查询 embedding 复用把每题的 embedding 调用从约 5 次降到约 3 次，检索阶段 token 和延迟都有下降；但同一题两次在线检索的 ranking/path 并不完全一致，因此目前不能把差值全部归因于复用。
 - 路径候选替换探针没有稳定的证据覆盖收益，未进入在线候选。
@@ -253,6 +258,6 @@ experiment/experiment_results/embedding-reuse/<new-run>/hotpotqa/smoke-100 \
 
 ## 9. 交接判断
 
-当前研究的可信结论是：**路径条件抽句在三集上能显著减少 reader 上下文 Token，但 HotpotQA 的质量代价不可接受；格式压缩和单段替换没有形成稳定收益；请求内 embedding 复用减少了调用，但严格因果效果仍需同一冻结检索上的配对实验。**
+当前研究的可信结论是：**保护前3篇段落的路径抽句（C4）在三集上显著减少 reader Token，但 EM 配对区间仍允许约 3 pp 的损失；若验收标准包含质量非劣，C4 仍不能作为正式候选。** 路径 v1、格式压缩、单段替换和请求内 embedding 复用分别存在质量、显著性、覆盖或因果归因问题。
 
 在完成上述严格复用实验或更保守的抽句规则之前，不应把任何新结果填入论文主表，也不应宣称三数据集同时改善质量、成本或延迟。
