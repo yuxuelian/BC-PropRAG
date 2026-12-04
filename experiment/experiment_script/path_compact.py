@@ -51,7 +51,7 @@ def compact_passage(key, question, propositions):
     return title + '\n' + ' '.join(sentences[i] for i in sorted(retain))
 
 
-def compact_context(keys, question, paths, sources, selector='v1'):
+def compact_context(keys, question, paths, sources, selector='v1', protect_top=0):
     selected = set(keys)
     signals = {k: [] for k in keys}
     for path in paths:
@@ -66,4 +66,4 @@ def compact_context(keys, question, paths, sources, selector='v1'):
                 for k in rhs:
                     signals[k].append(right.removeprefix('proposition-'))
     fn = compact_passage_conservative if selector == 'conservative' else compact_passage
-    return [fn(k, question, signals[k]) if signals[k] else k for k in keys]
+    return [k if i < protect_top or not signals[k] else fn(k, question, signals[k]) for i, k in enumerate(keys)]

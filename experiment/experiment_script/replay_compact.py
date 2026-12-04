@@ -31,6 +31,7 @@ def main():
     p.add_argument('--workers', type=int, default=10)
     p.add_argument('--format-only', action='store_true', help='Remove repeated passage labels without changing evidence')
     p.add_argument('--selector', choices=('v1','conservative'), default='v1')
+    p.add_argument('--protect-top', type=int, default=0)
     args = p.parse_args()
     n = 1 if args.stage == 'smoke-1' else 100
     out = args.output.resolve()
@@ -58,7 +59,7 @@ def main():
                     source=str(src), source_sha256=sha(src / 'run-manifest.json'),
                     source_commit=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
                     gold_used=False, scope='reader-only replay', model=MODEL, endpoint=BASE,
-                    format_only=args.format_only, selector=args.selector, planned_max_llm_calls=2*n, retries=0, status='running')
+                    format_only=args.format_only, selector=args.selector, protect_top=args.protect_top, planned_max_llm_calls=2*n, retries=0, status='running')
     atomic(out / 'manifest.json', manifest)
 
     def one(entry):
@@ -69,7 +70,7 @@ def main():
         keys = record['qa_context_keys']
         if not all(k.startswith('chunk-') for k in keys):
             raise ValueError('invalid passage key')
-        contexts = {'control': keys, 'compact': keys if args.format_only else compact_context(keys, q['question'], record['retrieval']['paths'], provenance_map, args.selector)}
+        contexts = {'control': keys, 'compact': keys if args.format_only else compact_context(keys, q['question'], record['retrieval']['paths'], provenance_map, args.selector, args.protect_top)}
         result = {'id': q['id'], 'changed': contexts['control'] != contexts['compact'] or bool(keys and args.format_only)}
         for arm in (('control','compact') if i%2==0 else ('compact','control')):
             if not result['changed'] and 'control' in result:
