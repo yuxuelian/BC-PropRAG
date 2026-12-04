@@ -15,11 +15,16 @@ import json
 from pathlib import Path
 from string import Template
 import subprocess
+import sys
 import threading
 import time
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 import numpy as np
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parents[1]))
 
 from query_embedding_reuse import QueryEmbeddingReuse
 from replay_embedding_reuse_causal import EMB_BASE, EMB_MODEL, LLM_BASE, LLM_MODEL, READER_PROMPT, load_h0_budgets, verify_endpoints
