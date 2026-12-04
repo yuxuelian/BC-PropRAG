@@ -18,7 +18,12 @@ def paths(dataset):
  report=json.loads((root/'index_build_report.json').read_text())
  binding=report.get('source_binding',{})
  if binding.get('schema')!='bg-openie-source-v1' or binding.get('dataset')!=dataset: raise ValueError('invalid BG source binding')
- if sha(Path(binding['source_openie']))!=binding['source_openie_sha256'] or sha(Path(binding['source_seal']))!=binding['source_seal_sha256']: raise ValueError('BG source fingerprint mismatch')
+ source_openie,source_seal=Path(binding['source_openie']),Path(binding['source_seal'])
+ if not source_openie.exists() and not source_seal.exists():
+  archive=ROOT.parent/'BG-HippoRAG2-code/experiment/sder-rag/shared/archive-index-v2'/dataset
+  source_openie=archive/source_openie.parent.name/source_openie.name
+  source_seal=archive/source_seal.name
+ if sha(source_openie)!=binding['source_openie_sha256'] or sha(source_seal)!=binding['source_seal_sha256']: raise ValueError('BG source fingerprint mismatch')
  if sha(root/'index_build_report.json')!=seal['build_report_sha256']: raise ValueError('build report checksum mismatch')
  for rel,digest in seal['files'].items():
   path=root/rel
