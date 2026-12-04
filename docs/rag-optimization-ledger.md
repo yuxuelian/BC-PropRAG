@@ -282,3 +282,19 @@ Proposed confirmation: C7a is the mechanism control; H0 remains the external qua
   - 2Wiki: EM `+3.4 pp` (`[+2.0, +4.8]`, 44/10, Holm `p_H=8.49e-6`), AC@5 `+8.8 pp`, E2E tokens `-4.14%`.
   - MuSiQue: EM `+0.8 pp` (`[0.0, +1.6]`, 13/5, Holm `p_H=0.096`), AC@5 `+2.3 pp`, E2E tokens `-2.42%`.
 - **selection:** **promote `AB` (BG-PropRAG)** as the final confirmatory champion on `seed=43` — achieves 68.22%–74.60% E2E token reduction and lower mean/P95 latency across all three datasets while matching or significantly surpassing `H0` in EM and full-evidence coverage.
+
+
+### Seed=43 Supplemental P0/P1 Evaluation (`seed43-supplemental`): External Baselines, Module A (`A1`/`A2`), and Module B Internal Ablations (1,000 items each, `K=5`)
+
+- **script:** `experiment/experiment_script/run_seed43_supplemental.py`; **summary:** `experiment/experiment_results/seed43-supplemental/seed43-supplemental-summary.json`.
+- **Module A decomposition (`EmbC` / `EmbT` / `RetLat` / `ER@5` / `AC@5`):**
+  - HotpotQA: `H0` (`5.00` / `2306.57` / `81.50` / `66.50`) $\to$ `A1` (`3.00` / `2259.30` / `4.886s` / `81.50` / `66.50`) $\to$ `A2` (`2.00` / `47.44` / `4.462s` / `81.05` / `65.50`) $\to$ `A` (`1.00` / `23.72` / `81.05` / `65.50`).
+  - 2Wiki: `H0` (`4.999` / `2346.11` / `82.83` / `63.80`) $\to$ `A1` (`3.00` / `2305.98` / `2.403s` / `82.83` / `63.80`) $\to$ `A2` (`2.00` / `40.14` / `2.112s` / `82.55` / `62.80`) $\to$ `A` (`1.00` / `20.07` / `82.55` / `62.80`).
+  - MuSiQue: `H0` (`4.998` / `2141.73` / `60.46` / `33.10`) $\to$ `A1` (`3.00` / `2090.31` / `5.607s` / `60.40` / `33.00`) $\to$ `A2` (`2.00` / `51.61` / `4.752s` / `59.27` / `31.00`) $\to$ `A` (`1.00` / `25.80` / `59.27` / `31.00`).
+- **Module B internal ablations on `AB` (`EM` / `F1` / `AC@5` / `E2E Tok`):**
+  - HotpotQA (`AB`: `54.50` / `67.79` / `75.90` / `783.62`): `B_no_q` (`52.70` / `65.51` / `73.90` / `809.13`), `B_no_bridge` (`51.40` / `63.92` / `70.80` / `799.32`), `B_no_rank` (`52.20` / `64.95` / `79.20` / `815.93`), `B_no_unique` (`53.20` / `65.76` / `77.80` / `811.99`), `B_no_tokguard` (`50.30` / `62.24` / `80.40` / `854.97`).
+  - 2Wiki (`AB`: `57.70` / `64.28` / `71.60` / `1114.83`): `B_no_q` (`54.90` / `61.62` / `68.00` / `1142.48`), `B_no_bridge` (`56.30` / `62.68` / `67.10` / `1138.31`), `B_no_rank` (`55.80` / `62.35` / `73.30` / `1129.43`), `B_no_unique` (`56.50` / `63.07` / `71.70` / `1125.79`), `B_no_tokguard` (`53.00` / `59.27` / `76.10` / `1184.39`).
+  - MuSiQue (`AB`: `24.20` / `34.39` / `33.30` / `899.93`): `B_no_q` (`23.70` / `33.53` / `32.90` / `925.47`), `B_no_bridge` (`22.80` / `32.99` / `31.70` / `924.14`), `B_no_rank` (`21.90` / `31.54` / `33.80` / `942.03`), `B_no_unique` (`22.70` / `32.36` / `33.50` / `937.21`), `B_no_tokguard` (`19.50` / `28.17` / `34.20` / `1037.21`).
+- **External baselines retrieval/coverage (`ER@5` / `AC@5`):**
+  - `DenseRAG`: HotpotQA `83.55` / `68.70`, 2Wiki `71.73` / `41.80`, MuSiQue `56.13` / `21.70`.
+  - `PropRAG_MMR`: HotpotQA `63.05` / `32.30`, 2Wiki `60.22` / `25.20`, MuSiQue `50.22` / `14.10`.
