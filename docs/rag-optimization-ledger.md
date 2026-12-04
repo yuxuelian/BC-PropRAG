@@ -174,3 +174,11 @@ Two different candidates were frozen under the label `C7`: `14933f4` (in-memory 
 
 - **C5: hold for historical-H0 quality promotion.** Against its replay control, top-50 rank, paths and QA context match on all 3,000 items; embedding calls drop ~40%, with Holm-adjusted p ≈ 3×10⁻⁵ for the reported cost tests. This establishes the reuse mechanism's benefit, not exact historical H0 equivalence; 2Wiki misses the −1 pp guard.
 - **C7a: hold.** Token savings are significant (reported Holm-adjusted p ≈ 3×10⁻⁵ on each dataset); HotpotQA and MuSiQue miss the −1 pp matched-EM guard. Neither candidate qualifies for three-dataset promotion; H0 remains the quality reference.
+
+### C7a follow-up: prioritize evidence selection without new model calls
+
+Read-only paired diagnosis at `36650e5`: exact Top-50 passage-set agreement with H0 is 992/1000 (HotpotQA), 992/1000 (2Wiki), and 997/1000 (MuSiQue). C7a full-support coverage at Top-50 vs at its fixed reader cutoff is 92.8% vs 72.0%, 92.6% vs 67.0%, and 60.6% vs 34.3%, respectively. These gaps show evidence-selection headroom, not recoverable EM or a guaranteed ranking gain.
+
+Next hypothesis: within the unchanged C7a Top-50 pool, reserve at most one existing reader slot for a passage that supplies an uncovered proposition on a selected C7a path. Keep the highest-ranked passage, prefer original rank on ties, and keep the original context when no eligible replacement fits the original reader prompt token count. This changes context selection only; do not add path embeddings, increase K, change the reader, or use Gold to select passages. Verify the token count on the rendered prompt and measure actual end-to-end usage separately (generation length can still vary).
+
+Proposed confirmation: C7a is the mechanism control; H0 remains the external quality reference. Require each dataset to preserve its observed C7a savings against H0 at the reported precision (66.65% / 59.40% / 58.24%); assess EM improvement against C7a with predeclared paired testing and multiplicity correction, and retain the H0 −1 pp non-inferiority guard. Previously examined full outputs are exploratory evidence; freeze the rule before smoke gates and use an untouched evaluation split for a confirmatory claim. No new candidate or model run in this diagnostic step.
