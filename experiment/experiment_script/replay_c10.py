@@ -16,7 +16,7 @@ from replay_compact import BASE, MODEL, PROMPT, NoRedirect
 from runner_support import ROOT, atomic, runtime_items, sha
 
 RESULTS = ROOT / 'experiment/experiment_results'
-SOURCE = RESULTS / 'inmem-path-c7/9ad1785-full-20261204/hotpotqa/full'
+C7A_ROOT = RESULTS / 'inmem-path-c7/9ad1785-full-20261204'
 TOKENIZER = 'http://127.0.0.1:12030'
 
 
@@ -117,8 +117,9 @@ def propose_c10_swaps(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('stage', choices=('smoke-1', 'smoke-100'))
+    parser.add_argument('stage', choices=('smoke-1', 'smoke-100', 'full'))
     parser.add_argument('output', type=Path)
+    parser.add_argument('--dataset', choices=('hotpotqa', 'two_wiki', 'musique'), default='hotpotqa')
     parser.add_argument('--workers', type=int, default=10)
     args = parser.parse_args()
 
@@ -126,12 +127,13 @@ def main() -> None:
     if not out.is_relative_to(RESULTS / 'c10'):
         parser.error('invalid output root')
 
-    n = 1 if args.stage == 'smoke-1' else 100
-    queries = runtime_items('hotpotqa', 1000)
-    manifest = read(SOURCE / 'run-manifest.json')
+    source = C7A_ROOT / args.dataset / 'full'
+    n = {'smoke-1': 1, 'smoke-100': 100, 'full': 1000}[args.stage]
+    queries = runtime_items(args.dataset, 1000)
+    manifest = read(source / 'run-manifest.json')
     ids_hash = lambda rows_list: hashlib.sha256('\n'.join(q['id'] for q in rows_list).encode()).hexdigest()
 
-    index = ROOT / 'experiment/shared/02_indexs/hotpotqa'
+    index = ROOT / 'experiment/shared/02_indexs' / args.dataset
     oi = index / 'openie_results_prop_rag_shared.json'
     fingerprint = manifest['index_fingerprint']
     if (
@@ -158,7 +160,15 @@ def main() -> None:
             raise ValueError('model mismatch')
 
     def decide(q: dict):
-        path = SOURCE / 'items' / f'{q["id"]}.json'
+        existing_path = out / 'items' / f'{q["id"]}.json'
+        if existing_path.exists():
+            try:
+                ex = read(existing_path)
+                if ex.get('status') == 'success' and ex.get('id') == q['id']:
+                    return ex, None, ex['prompt_tokens'], True
+            except Exception:  # noqa: BLE001
+                pass
+        path = source / 'items' / f'{q["id"]}.json'
         x = read(path)
         k = int(x['budget_k'])
         ranking, original = x['retrieved_passage_keys'], x['qa_context_keys']
@@ -229,19 +239,18 @@ def main() -> None:
             runtime_gold_access='none',
             generation_calls=int(changed),
         )
-        return rec, chosen_payload, chosen_count
+        return rec, chosen_payload, chosen_count, False
 
-    out.mkdir(parents=True, exist_ok=False)
-    (out / 'items').mkdir()
+    (out / 'items').mkdir(parents=True, exist_ok=True)
     run = dict(
         candidate='C10',
-        dataset='hotpotqa',
+        dataset=args.dataset,
         stage=args.stage,
         requested=n,
         status='preparing',
         commit=subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
-        source=str(SOURCE),
-        source_manifest_sha256=sha(SOURCE / 'run-manifest.json'),
+        source=str(source),
+        source_manifest_sha256=sha(source / 'run-manifest.json'),
         ordered_ids_sha256=ids_hash(queries[:n]),
         sealed_sha256=fingerprint['sealed_sha256'],
         reader=BASE,
@@ -254,7 +263,9 @@ def main() -> None:
     atomic(out / 'run-manifest.json', run)
 
     def infer(entry):
-        rec, payload, count = entry
+        rec, payload, count, reused = entry
+        if reused:
+            return
         if rec['changed']:
             reply = rpc(BASE + '/chat/completions', dict(payload, temperature=0, max_tokens=4000, enable_thinking=False))
             choice, = reply['choices']

@@ -44,9 +44,10 @@ def main() -> None:
         raise SystemExit('Run not complete/closed')
 
     c7a_root = Path(manifest['source'])
-    h0_root = ROOT / 'experiment/experiment_results/aligned-main-v1/hotpotqa/full'
-    qs = rows(ROOT / 'experiment/shared/00_1000_query/hotpotqa.jsonl')[:n]
-    golds = {r['id']: r for r in rows(ROOT / 'experiment/shared/00_1000_query/hotpotqa.official_gold_evidence.jsonl')}
+    ds = manifest['dataset']
+    h0_root = ROOT / 'experiment/experiment_results/aligned-main-v1' / ds / 'full'
+    qs = rows(ROOT / 'experiment/shared/00_1000_query' / f'{ds}.jsonl')[:n]
+    golds = {r['id']: r for r in rows(ROOT / 'experiment/shared/00_1000_query' / f'{ds}.official_gold_evidence.jsonl')}
 
     h0_em, c7_em, c10_em = [], [], []
     h0_f1, c7_f1, c10_f1 = [], [], []
@@ -91,10 +92,11 @@ def main() -> None:
         changed += int(r10['changed'])
 
     em_diffs = [a - b for a, b in zip(c10_em, c7_em)]
+    em_vs_h0_diffs = [a - b for a, b in zip(c10_em, h0_em)]
     ar_diffs = [a - b for a, b in zip(c10_ar, c7_ar)]
     res = {
         'candidate': 'C10',
-        'dataset': 'hotpotqa',
+        'dataset': ds,
         'stage': manifest['stage'],
         'denominator': n,
         'proposed_swaps': proposed,
@@ -114,8 +116,12 @@ def main() -> None:
             'ar_wins': len(ar_wins),
             'ar_losses': len(ar_losses),
             'ar_one_sided_binom_p': round(exact_one_sided_binom_p(len(ar_wins), len(ar_losses)), 6),
-            'win_ids': wins,
-            'loss_ids': losses,
+            'win_ids': wins[:20],
+            'loss_ids': losses[:20],
+        },
+        'paired_c10_vs_h0': {
+            'em_delta_pp': round(float(np.mean(em_vs_h0_diffs)) * 100, 2),
+            'em_ci95_pp': paired_bootstrap_ci_pp(em_vs_h0_diffs),
         },
         'protocol': {
             'runtime_gold_isolation': 'verified_none_at_runtime',
