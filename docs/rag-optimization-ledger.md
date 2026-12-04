@@ -114,3 +114,24 @@ All runtime artifacts remain untracked under `experiment/experiment_results/`; G
 - **rationale and permitted reuse:** Mathematically lossless intra-request deduplication of identical query embeddings; safe to combine as standard retrieval infrastructure once approved for `full`.
 
 ---
+### `C6` (`bd507c9`: Abbreviation-safe entity-and-cue path compaction, `protect_top=2`)
+- **candidate_id:** `C6`
+- **candidate_commit:** `bd507c9`
+- **rollback_baseline:** `8f3b355`
+- **parent/current quality champion:** `H0` (`aligned-main-v1`)
+- **hypothesis and scoped mechanism:** Implementing Handoff Priority 2's conservative sentence-retention rule (abbreviation-safe splitting, top-2 verbatim protection, retention of numeric/comparison/negation cues, path-edge entities, and question entities/terms) eliminates factual deletion errors while keeping reader token savings statistically significant.
+- **constant configuration and fixed sample:** Frozen `H0` (`aligned-main-v1`) `qa_context_keys` and paths, `Qwen3.5-9B-AWQ-4bit` @ `127.0.0.1:9999/v1` (`temperature=0`, `enable_thinking=False`), canonical `smoke-1` and `smoke-100` prefixes (`workers=10`).
+- **output roots (untracked):** `experiment/experiment_results/path-compact/bd507c9-20261204T034740Z/`
+- **preflight and Gold-isolation audit:** `gold_used = false` verified across all 300 `smoke-100` and 3 `smoke-1` runs; Gold read offline only.
+- **mechanism invariant result (`smoke-100`):** Context changed on `24/100` (`hotpotqa`), `19/100` (`two_wiki`), `26/100` (`musique`) items; `3hop1__106845_5188_86687` (the MuSiQue factual loss in `C3`/`C4`) was recovered.
+- **answer metrics (`smoke-100`, matched / MRQA):**
+  - `hotpotqa`: EM `57.0% -> 55.0%` / `58.0% -> 56.0%` (`wins=0, losses=2`: surface-form flips `'Right-hand' -> 'Right-handed'`, `'Carbon' -> 'Carbon County'`), paired 95% CI `[-5.0, 0.0] pp`.
+  - `two_wiki`: EM `51.0% -> 51.0%` / `51.0% -> 51.0%` (`wins=0, losses=0`), paired 95% CI `[0.0, 0.0] pp`.
+  - `musique`: EM `30.0% -> 29.0%` / `30.0% -> 29.0%` (`wins=0, losses=1`: `'Citrus Heights' -> 'Fair Oaks'`), paired 95% CI `[-3.0, 0.0] pp`.
+- **retrieval & evidence metrics (`smoke-100`):** Passage-level retrieved chunk IDs unchanged from `H0` (`R@Match`: `88.50%`, `83.25%`, `65.08%`; `AR@Match`: `81.00%`, `62.00%`, `38.00%`).
+- **resource metrics (`smoke-100`, reader-only replay):**
+  - Reader tokens: `1135.56 -> 1125.99` (`-0.84%`), `1602.06 -> 1589.83` (`-0.76%`), `1490.96 -> 1481.07` (`-0.66%`), Holm-adjusted $p = 3.0 \times 10^{-5}$ on all 3 datasets.
+- **paired-comparison validity and result:** Valid paired comparison. Confirms that even `< 1%` conservative sentence deletion in lower-ranked passages perturbs reader surface-form tie-breaking (`Carbon` vs `Carbon County`, `Right-hand` vs `Right-handed`), violating the `-1.0 pp` EM CI guard on HotpotQA and MuSiQue.
+- **selection:** `reject` (triggers Handoff Priority 2 stop rule: close extractive text compression and pivot to retrieval cost & graph ranking / evidence selection).
+
+---
