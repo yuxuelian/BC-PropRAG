@@ -159,3 +159,18 @@ Two different candidates were frozen under the label `C7`: `14933f4` (in-memory 
 - **selection:** `hold`/not advanced. Retrieval coverage rose but answer EM did not, and cost saving is small. Other two datasets not run; no basis yet to expect a three-dataset result.
 
 ---
+
+## C5 / C7a full follow-up (2026-12-04)
+
+- Full entry points and prefix-copy helper: `9ad1785` (audit rollback point); candidate mechanisms remain C5 `76f5b21` and C7a `14933f4`. C7a artifacts retain the legacy `C7` label. The worktree has an unrelated credential-resolution change in `config_utils.py`; the recorded commit is not proof of a clean historical checkout.
+- Both arms finished: 1,000 unique IDs per dataset, zero recorded failures or fallbacks; each reused 100 items (source and destination SHA-256 rechecked) and added 900. Full ID sets, manifests' ordered-ID hashes and sealed-index fingerprints match `aligned-main-v1/{dataset}/full`; referenced H0 manifest and candidate runtime input file hashes also rechecked. All 6,000 candidate artifacts parsed and had `runtime_gold_access=none`, with no forbidden Gold fields found. This is an artifact and runner/scorer audit, not a captured HTTP transcript. No model calls were made in the follow-up audit.
+- Full artifacts: `experiment/experiment_results/{embedding-reuse,inmem-path-c7}/9ad1785-full-20261204/paired-full-summary.json`. Each arm recorded 3,000 reader calls including the reused prefix; candidate embedding counts were 8,995 (C5) and 3,000 (C7a). C5 savings use its question-local paired replay control; C7a savings use historical H0. No cross-period latency claim.
+
+| Dataset | C5 vs H0 matched EM Δ [95% CI], pp | C5 context exact vs H0 | C5 E2E tokens saved vs replay | C7a vs H0 matched EM Δ [95% CI], pp | C7a context order exact vs H0 | C7a E2E tokens saved vs H0 |
+|---|---:|---:|---:|---:|---:|---:|
+| HotpotQA | −0.1 [−0.9, +0.7] | 995/1000 | 1.35% | +0.2 [−1.2, +1.5] | 295/1000 | 66.65% |
+| 2Wiki | −0.5 [−1.6, +0.6] | 991/1000 | 1.00% | +0.6 [−1.0, +2.3] | 282/1000 | 59.40% |
+| MuSiQue | −0.2 [−0.9, +0.5] | 990/1000 | 1.37% | +0.1 [−1.3, +1.5] | 273/1000 | 58.24% |
+
+- **C5: hold for historical-H0 quality promotion.** Against its replay control, top-50 rank, paths and QA context match on all 3,000 items; embedding calls drop ~40%, with Holm-adjusted p ≈ 3×10⁻⁵ for the reported cost tests. This establishes the reuse mechanism's benefit, not exact historical H0 equivalence; 2Wiki misses the −1 pp guard.
+- **C7a: hold.** Token savings are significant (reported Holm-adjusted p ≈ 3×10⁻⁵ on each dataset); HotpotQA and MuSiQue miss the −1 pp matched-EM guard. Neither candidate qualifies for three-dataset promotion; H0 remains the quality reference.
