@@ -15,7 +15,7 @@ from runner_support import ROOT, DATASETS, atomic, runtime_items, sha
 
 BASE = 'http://127.0.0.1:9999/v1'
 MODEL = 'Qwen3.5-9B-AWQ-4bit'
-PROMPT = Template('Use the following retrieved Wikipedia passages to answer the question. Return only `Answer: <concise answer>`.\n\n$passages' + 'Question: $question\nAnswer:')
+PROMPT = Template('Use the following retrieved Wikipedia passages to answer the question. Return only `Answer: <concise answer>`.\n\n${passages}Question: $question\nAnswer:')
 
 
 class NoRedirect(HTTPRedirectHandler):
