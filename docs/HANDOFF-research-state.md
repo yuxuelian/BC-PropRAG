@@ -2,7 +2,8 @@
 
 - 交接时间：2026-12-04
 - 研究仓库：`/home/kaibo/old-2t/all-paper/BG-HippoRAG2/BG-PropRAG`
-- 当前 HEAD：`2e84a36 Freeze paired retrieval embedding reuse probe`
+- 研究证据 HEAD：`2e84a36 Freeze paired retrieval embedding reuse probe`
+- 交接文档提交：`488b44f`
 - 研究起点提交：`aab5c58 Mark BG-PropRAG research starting point`
 - Python 环境：`/home/kaibo/miniconda3/envs/hippo-rag/bin/python`
 - 基准索引：`experiment/shared/02_indexs/{dataset}`，已封存只读
