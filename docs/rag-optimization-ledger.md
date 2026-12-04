@@ -135,3 +135,27 @@ All runtime artifacts remain untracked under `experiment/experiment_results/`; G
 - **selection:** `reject` (triggers Handoff Priority 2 stop rule: close extractive text compression and pivot to retrieval cost & graph ranking / evidence selection).
 
 ---
+### ID-collision note
+Two different candidates were frozen under the label `C7`: `14933f4` (in-memory path scoring) and `ad36e3f`/`54b9504` (entity-specificity PPR weighting; script `run_c7_specificity.py`, not authored in the main research thread). From here on they are renamed **`C7a`** (in-memory path scoring, `14933f4`) and **`C8`** (entity-specificity, `ad36e3f`+`54b9504`). Commit history is unchanged; only the ledger label is disambiguated.
+
+### `C7a` (`14933f4`: `second_stage_filter_k=0` + request-local embedding reuse)
+- **rollback_baseline:** `d09b903`; **parent champion:** `H0` (`aligned-main-v1`)
+- **output root (untracked):** `experiment/experiment_results/inmem-path-c7/14933f4-20261204T035820Z/`
+- **mechanism:** stage-2 path scoring uses in-memory averaged proposition embeddings instead of 2 HTTP re-embeddings of ≤80 concatenated strings. Embedding calls `5 -> 1`.
+- **smoke-100 vs frozen H0 (paired, n=100, workers=10):**
+
+| Dataset | EM H0→C7a | EM paired 95% CI (pp) | R@Match Δ (CI) | AR@Match Δ (CI) | E2E token saving | Holm p (tokens) | context order identical to H0 |
+|---|---|---|---|---|---|---|---|
+| hotpotqa | 57→55 | [-8.0, +3.0] | -1.0 [-3.5, +1.5] | -2.0 [-7.0, +3.0] | 66.79% | 3e-5 | 28/100 |
+| two_wiki | 53→55 | [-2.0, +6.0] | +1.25 [-1.25, +4.0] | +4.0 [0.0, +9.0] | 60.86% | 3e-5 | 30/100 |
+| musique | 31→30 | [-6.0, +4.0] | +0.92 [-0.75, +2.67] | 0.0 [-3.0, +3.0] | 59.13% | 3e-5 | 22/100 |
+
+- **caveats:** (1) the candidate changes the ranking/context on 70–78% of items, so quality differences are real retrieval differences, not noise-free. (2) H0 latency comes from an earlier, differently loaded session, so latency deltas are not a controlled comparison (hotpotqa/two_wiki got slower, musique faster); no latency claim is made. (3) with n=100 a paired EM CI is ~±4–6 pp wide, so the pre-registered `>= -1 pp` guard cannot be confirmed at smoke-100 for any candidate that changes context; non-inferiority is **unconfirmed**, not refuted.
+- **selection:** `hold`. Cost reduction (~60–67% end-to-end tokens, Holm-significant on all three) is established; quality non-inferiority is unproven. Not a quality winner. Needs a larger paired sample (e.g. approved `full`) before any promotion.
+
+### `C8` (`ad36e3f`/`54b9504`: entity-specificity PPR weighting + embedding reuse)
+- **output root (untracked):** `experiment/experiment_results/retrieval-specificity/54b9504-20261204T035845Z/` (hotpotqa only so far)
+- **smoke-100 hotpotqa vs H0:** EM `56→54` (paired Δ -2.0 pp, CI [-6, +2], wins 1 / losses 3); F1 `71.91→70.83`; R@5 `80.0→85.0`; R@Match `88.5→90.0`; AR@Match `81→83`; embedding calls `4.99→2.99`; E2E tokens `3526.6→3464.6` (-1.8%, not tested); mean latency `4.59→5.27 s` (slower).
+- **selection:** `hold`/not advanced. Retrieval coverage rose but answer EM did not, and cost saving is small. Other two datasets not run; no basis yet to expect a three-dataset result.
+
+---
