@@ -30,7 +30,7 @@ def main():
     p.add_argument('--stage', choices=['smoke-1', 'smoke-100'], required=True)
     p.add_argument('--workers', type=int, default=10)
     p.add_argument('--format-only', action='store_true', help='Remove repeated passage labels without changing evidence')
-    p.add_argument('--selector', choices=('v1','conservative'), default='v1')
+    p.add_argument('--selector', choices=('v1', 'conservative', 'entity_safe'), default='v1')
     p.add_argument('--protect-top', type=int, default=0)
     args = p.parse_args()
     n = 1 if args.stage == 'smoke-1' else 100
