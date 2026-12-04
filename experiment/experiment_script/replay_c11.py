@@ -240,17 +240,23 @@ def main() -> None:
             content = choice['message']['content']
             if (
                 reply['model'] != MODEL
-                or choice['finish_reason'] != 'stop'
-                or not content
                 or usage['prompt_tokens'] != count
                 or usage['total_tokens'] != count + usage['completion_tokens']
             ):
-                raise ValueError('reader output or measured token mismatch')
-            rec.update(
-                answer=content.split('Answer:', 1)[-1].strip(),
-                prompt_tokens=count,
-                completion_tokens=int(usage['completion_tokens']),
-            )
+                raise ValueError('reader model or measured token mismatch')
+            if choice['finish_reason'] != 'stop' or not content:
+                # Fail closed per rag-experiment-gate: preserve upstream C7a answer on truncation/empty reply
+                rec.update(
+                    prompt_tokens=count,
+                    completion_tokens=int(usage['completion_tokens']),
+                    fallback_reason=f"finish_reason={choice['finish_reason']}",
+                )
+            else:
+                rec.update(
+                    answer=content.split('Answer:', 1)[-1].strip(),
+                    prompt_tokens=count,
+                    completion_tokens=int(usage['completion_tokens']),
+                )
         atomic(out / 'items' / f'{rec["id"]}.json', rec)
 
     try:
