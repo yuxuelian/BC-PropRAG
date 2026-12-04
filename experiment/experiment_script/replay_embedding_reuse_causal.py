@@ -87,7 +87,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('dataset', choices=DATASETS)
     ap.add_argument('output', type=Path)
-    ap.add_argument('--stage', choices=('smoke-1', 'smoke-100'), required=True)
+    ap.add_argument('--stage', choices=('smoke-1', 'smoke-100', 'full'), required=True)
     ap.add_argument('--workers', type=int, default=10)
     ap.add_argument('--max-retries', type=int, default=2)
     args = ap.parse_args()
@@ -99,7 +99,7 @@ def main() -> None:
     if args.workers < 1:
         ap.error('--workers must be >= 1')
 
-    n = 1 if args.stage == 'smoke-1' else 100
+    n = {'smoke-1': 1, 'smoke-100': 100, 'full': 1000}[args.stage]
     items = runtime_items(args.dataset, n)
     ids_hash = hashlib.sha256('\n'.join(x['id'] for x in items).encode()).hexdigest()
     q_file = ROOT / 'experiment/shared/00_1000_query' / f'{args.dataset}.jsonl'

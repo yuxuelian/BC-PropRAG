@@ -258,7 +258,7 @@ def score_dataset(dataset: str, run_dir: Path) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('exp_root', type=Path, help='Root directory containing <dataset>/<stage>')
-    ap.add_argument('--stage', choices=('smoke-1', 'smoke-100'), required=True)
+    ap.add_argument('--stage', choices=('smoke-1', 'smoke-100', 'full'), required=True)
     args = ap.parse_args()
 
     root = args.exp_root.resolve()
@@ -268,7 +268,7 @@ def main() -> None:
         if ds_dir.exists():
             by_ds[ds] = score_dataset(ds, ds_dir)
 
-    if len(by_ds) == 3 and args.stage == 'smoke-100':
+    if len(by_ds) == 3 and args.stage != 'smoke-1':
         for key in ('embedding_calls', 'embedding_tokens', 'end_to_end_total_tokens'):
             raw_p = {ds: by_ds[ds]['resource']['paired_sign_flip_p'][key] for ds in by_ds}
             adj_p = holm_adjust(raw_p)
