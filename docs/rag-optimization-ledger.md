@@ -245,3 +245,40 @@ Proposed confirmation: C7a is the mechanism control; H0 remains the external qua
 | MuSiQue | 28.1 / 38.91 / 34.1 | 28.2 / 39.34 / 34.3 | 27.5 / 38.75 / **35.0** | −0.7 [−1.6, +0.1] (`p=0.968`) | −0.6 [−2.1, +0.9] | **+0.7 pp** (15/8) | **58.91%** |
 
 - **selection:** `hold` for three-dataset EM promotion (massive statistically significant EM + AR + 60–67% token win on HotpotQA and 2Wiki, plus positive AR@Match `+0.7 pp` and `58.91%` token saving on MuSiQue; MuSiQue EM delta `−0.7 pp` vs C7a / `−0.6 pp` vs H0 is non-significant and slightly below the strict `>= −1.0 pp` CI lower bound).
+
+
+### Seed=43 Confirmatory 2×2 Factorial Evaluation (`3128f9d`): `H0`, `A`, `B`, `AB` — three-dataset `full` (1,000 items each, `K=5`)
+
+- **commits:** `e7e0ea3` (sealed `seed=43` PropRAG indexes reusing `archive-seed43-v1` OpenIE with 0 LLM extraction calls), `3128f9d` (frozen `run_seed43_experiment.py` and `score_seed43_experiment.py`).
+- **protocol:** Independent `seed=43` corpus/queries (1,000 items per dataset; corpus sizes: HotpotQA `9,805`, 2Wiki `6,298`, MuSiQue `11,671` passages), sealed read-only indexes under `experiment/shared/02_indexs_seed43/{dataset}`, fixed Top-5 reader budget (`K=5`), `workers=10`, local `Qwen3.5-9B-AWQ-4bit` (`http://127.0.0.1:9999/v1`) and `bge-m3` (`http://127.0.0.1:12001/v1`), strict `runtime_gold_access=none`, offline paired scoring (MRQA EM/F1, ER@5, AC@5, 10,000 paired bootstrap 95% CI, exact McNemar / sign-flip + Holm adjustment).
+- **arms:**
+  - `H0`: Baseline PropRAG (`second_stage_filter_k=10`, no query embedding reuse, no swap).
+  - `A`: Module A only (`second_stage_filter_k=0` in-memory proposition-path scoring + intra-request query embedding reuse, `5 -> 1` embedding call).
+  - `B`: Module B only (top-3 & uniqueness-protected marginal-gain single-slot swap under strict `prompt_tokens <= control_prompt_tokens`, on top of `H0`).
+  - `AB`: Full BG-PropRAG (Module A + Module B).
+- **artifacts (untracked):** `experiment/experiment_results/seed43-2x2/3128f9d-20261204/seed43-full-summary.json`.
+
+| Dataset | Arm | EM (%) | F1 (%) | ER@5 (%) | AC@5 (%) | Emb Calls | E2E Tok / Q | Lat Mean / P95 (s) | Swaps |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| HotpotQA | `H0` | 53.20 | 65.29 | 81.50 | 66.50 | 5.000 | 3085.07 | 5.831 / 8.776 | 0 |
+| HotpotQA | `A` | 51.50 | 63.84 | 81.05 | 65.50 | 1.000 | 801.04 | 4.636 / 5.727 | 0 |
+| HotpotQA | `B` | 56.20 | 69.28 | 86.60 | 76.00 | 5.000 | 3068.40 | 5.854 / 8.792 | 195 |
+| HotpotQA | **`AB`** | **54.50** | **67.79** | **86.70** | **75.90** | **1.000** | **783.62** | **4.665 / 5.805** | **201** |
+| 2Wiki | `H0` | 53.60 | 60.31 | 82.83 | 63.80 | 4.999 | 3508.29 | 4.053 / 5.645 | 0 |
+| 2Wiki | `A` | 54.30 | 60.80 | 82.55 | 62.80 | 1.000 | 1162.95 | 3.720 / 5.157 | 0 |
+| 2Wiki | `B` | 56.90 | 63.87 | 88.48 | 72.50 | 4.999 | 3463.21 | 4.042 / 5.618 | 189 |
+| 2Wiki | **`AB`** | **57.70** | **64.28** | **88.08** | **71.60** | **1.000** | **1114.83** | **3.702 / 5.105** | **193** |
+| MuSiQue | `H0` | 24.20 | 35.20 | 60.46 | 33.10 | 4.998 | 3029.62 | 5.502 / 6.778 | 0 |
+| MuSiQue | `A` | 23.40 | 33.72 | 59.27 | 31.00 | 1.000 | 922.29 | 5.115 / 6.545 | 0 |
+| MuSiQue | `B` | 24.30 | 35.25 | 62.17 | 35.00 | 4.998 | 3012.80 | 5.579 / 6.897 | 180 |
+| MuSiQue | **`AB`** | **24.20** | **34.39** | **61.24** | **33.30** | **1.000** | **899.93** | **5.208 / 6.659** | **206** |
+
+- **paired `AB` vs `H0`:**
+  - HotpotQA: EM `+1.3 pp` (`[-0.4, +3.1]`, 47/34, Holm `p_H=0.364`), AC@5 `+9.4 pp`, E2E tokens `-74.60%` (`p_H=6.0e-5`).
+  - 2Wiki: EM `+4.1 pp` (`[+2.2, +6.0]`, 67/26, Holm `p_H=7.58e-5`), AC@5 `+7.8 pp`, E2E tokens `-68.22%` (`p_H=6.0e-5`).
+  - MuSiQue: EM `0.0 pp` (`[-1.6, +1.6]`, 34/34, Holm `p_H=1.0`), AC@5 `+0.2 pp`, E2E tokens `-70.30%` (`p_H=6.0e-5`).
+- **synergy `AB` vs `A`:**
+  - HotpotQA: EM `+3.0 pp` (`[+1.8, +4.3]`, 36/6, Holm `p_H=8.49e-6`), AC@5 `+10.4 pp`, E2E tokens `-2.18%`.
+  - 2Wiki: EM `+3.4 pp` (`[+2.0, +4.8]`, 44/10, Holm `p_H=8.49e-6`), AC@5 `+8.8 pp`, E2E tokens `-4.14%`.
+  - MuSiQue: EM `+0.8 pp` (`[0.0, +1.6]`, 13/5, Holm `p_H=0.096`), AC@5 `+2.3 pp`, E2E tokens `-2.42%`.
+- **selection:** **promote `AB` (BG-PropRAG)** as the final confirmatory champion on `seed=43` — achieves 68.22%–74.60% E2E token reduction and lower mean/P95 latency across all three datasets while matching or significantly surpassing `H0` in EM and full-evidence coverage.

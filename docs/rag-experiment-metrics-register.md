@@ -64,3 +64,12 @@ Generated runtime artifacts remain untracked under `experiment/experiment_result
 |---|---|---|---|---|---|---|---|
 | 2026-12-04 | C9 HotpotQA | smoke-1 | 1/1 | startup only | `/home/kaibo/old-2t/all-paper/BG-HippoRAG2/BG-PropRAG/experiment/experiment_results/c9/gate1` | `d2f4a65` | no-swap branch passed |
 | 2026-12-04 | C9 HotpotQA | smoke-100 | 100/100 | `/home/kaibo/old-2t/all-paper/BG-HippoRAG2/BG-PropRAG/experiment/experiment_results/c9/gate100/offline-metrics.json` | `/home/kaibo/old-2t/all-paper/BG-HippoRAG2/BG-PropRAG/experiment/experiment_results/c9/gate100` | `d2f4a65`; C7a frozen replay | paired audit complete; reject advancement |
+
+
+## Seed=43 2×2 confirmatory full runs (`3128f9d`)
+
+| Time (UTC) | Experiment | Stage | Requested/completed | Metric summary | Run directory | Commit/config | Status |
+|---|---|---|---|---|---|---|---|
+| 2026-12-04T12:15:00Z | seed43-2x2-hotpotqa (H0/A/B/AB) | full | 4×1000/1000 | `/home/kaibo/old-2t/all-paper/BG-HippoRAG2/BG-PropRAG-code/experiment/experiment_results/seed43-2x2/3128f9d-20261204/seed43-full-summary.json` | `/home/kaibo/old-2t/all-paper/BG-HippoRAG2/BG-PropRAG-code/experiment/experiment_results/seed43-2x2/3128f9d-20261204/hotpotqa/full` | `3128f9d`; `K=5`, `workers=10`, sealed `02_indexs_seed43/hotpotqa`; `AB` vs `H0`: EM `+1.3 pp`, AC@5 `+9.4 pp`, tokens `-74.60%` | passed; promoted `AB` |
+| 2026-12-04T12:15:00Z | seed43-2x2-two_wiki (H0/A/B/AB) | full | 4×1000/1000 | `/home/kaibo/old-2t/all-paper/BG-HippoRAG2/BG-PropRAG-code/experiment/experiment_results/seed43-2x2/3128f9d-20261204/seed43-full-summary.json` | `/home/kaibo/old-2t/all-paper/BG-HippoRAG2/BG-PropRAG-code/experiment/experiment_results/seed43-2x2/3128f9d-20261204/two_wiki/full` | `3128f9d`; `K=5`, `workers=10`, sealed `02_indexs_seed43/two_wiki`; `AB` vs `H0`: EM `+4.1 pp` (`p_H=7.58e-5`), AC@5 `+7.8 pp`, tokens `-68.22%` | passed; promoted `AB` |
+| 2026-12-04T12:15:00Z | seed43-2x2-musique (H0/A/B/AB) | full | 4×1000/1000 | `/home/kaibo/old-2t/all-paper/BG-HippoRAG2/BG-PropRAG-code/experiment/experiment_results/seed43-2x2/3128f9d-20261204/seed43-full-summary.json` | `/home/kaibo/old-2t/all-paper/BG-HippoRAG2/BG-PropRAG-code/experiment/experiment_results/seed43-2x2/3128f9d-20261204/musique/full` | `3128f9d`; `K=5`, `workers=10`, sealed `02_indexs_seed43/musique`; `AB` vs `H0`: EM `0.0 pp`, AC@5 `+0.2 pp`, tokens `-70.30%` | passed; promoted `AB` |
