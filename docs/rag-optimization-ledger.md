@@ -182,3 +182,18 @@ Read-only paired diagnosis at `36650e5`: exact Top-50 passage-set agreement with
 Next hypothesis: within the unchanged C7a Top-50 pool, reserve at most one existing reader slot for a passage that supplies an uncovered proposition on a selected C7a path. Keep the highest-ranked passage, prefer original rank on ties, and keep the original context when no eligible replacement fits the original reader prompt token count. This changes context selection only; do not add path embeddings, increase K, change the reader, or use Gold to select passages. Verify the token count on the rendered prompt and measure actual end-to-end usage separately (generation length can still vary).
 
 Proposed confirmation: C7a is the mechanism control; H0 remains the external quality reference. Require each dataset to preserve its observed C7a savings against H0 at the reported precision (66.65% / 59.40% / 58.24%); assess EM improvement against C7a with predeclared paired testing and multiplicity correction, and retain the H0 −1 pp non-inferiority guard. Previously examined full outputs are exploratory evidence; freeze the rule before smoke gates and use an untouched evaluation split for a confirmatory claim. No new candidate or model run in this diagnostic step.
+
+### C9: one token-capped linked-hop replacement — HotpotQA ablation
+
+- Frozen runner `d2f4a65`, rollback `9033989`. C7a swap-off control uses frozen retrieval and reader outputs; swap-on keeps the same ranking pool, K, highest-ranked passage and Qwen3.5 reader. Only the context changes. H0 is the historical cost/quality reference, not the mechanism control.
+- Canonical smoke-1 completed; first item took the no-swap branch. Canonical smoke-100 exercised both branches: 100/100, 7 proposed swaps, 5 rejected by the rendered prompt token guard, 2 accepted. Added 2 local reader calls and 14 tokenizer requests, no new embedding calls. The scorer checked source hashes, IDs, Gold-free output schema, single-slot and prompt-budget invariants before scoring. Gold was used only offline. Changed contexts were decoded now, not in the historical C7a session; the replay does not independently estimate reader drift.
+
+| Arm | Matched EM | Token-F1 | Complete evidence in reader context | Embedding + reader tokens |
+|---|---:|---:|---:|---:|
+| H0 | 56% | 71.91% | 81% | 352,662 |
+| C7a (off) | 54% | 66.96% | 79% | 117,123 |
+| C9 (on) | 53% | 65.96% | 78% | 117,058 |
+
+- C9 vs C7a: 0 EM wins / 99 ties / 1 loss; Δ −1 pp, exploratory paired bootstrap 95% CI [−3, 0] pp, exact one-sided improvement p=1. Input −66 tokens, generation +1. Reduction vs H0 was 66.81%, versus C7a's 66.79% on the same prefix; this counts model tokens, not tokenizer compute or latency.
+- **Selection: reject this exact swap rule for advancement.** No quality gain and only 2% activation on the fixed sample. The larger candidate pool alone is not evidence that swapping helps; a swap can discard useful evidence. Do not promote C9, launch its full run, or extrapolate to other datasets. Keep C7a as the cost reference. For a new hypothesis, score evidence retained as well as gained, and evaluate on data not used to design the rule.
+- Artifacts: `experiment/experiment_results/c9/{gate1,gate100}`. Reproduce the offline audit without inference with `experiment/experiment_script/score_c9.py` on a copy of `gate100` without `offline-metrics.json` (the scorer refuses overwrite).
