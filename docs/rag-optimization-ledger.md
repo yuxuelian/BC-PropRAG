@@ -231,3 +231,17 @@ Proposed confirmation: C7a is the mechanism control; H0 remains the external qua
 | MuSiQue | 28.1 / 38.91 / 34.1 | 28.2 / 39.34 / 34.3 | 26.9 / 38.48 / 34.5 | −1.3 [−2.3, −0.4] (`p=0.999`) | −1.2 [−2.7, +0.3] | +0.2 pp (16/14) | 58.93% |
 
 - **selection:** `hold` (breakthrough quality + cost win on HotpotQA and 2Wiki simultaneously: `+2.5–2.6 pp` EM over `H0`, `+8.5–9.4 pp` full-evidence coverage, and `60–67%` E2E token savings; fails on MuSiQue `−1.3 pp` because MuSiQue has multiple distinct paragraphs sharing the same Wikipedia article title, so `dup_victims` evicted distinct supporting paragraphs).
+
+### C11 (`a181ebf` / `e287bbe`): top-3 & uniqueness-protected single-slot swap (no dup-title bypass) — three-dataset `full`
+
+- **commits:** `a181ebf` (mechanism freeze), `e287bbe` (fail-closed handler for 1 truncated MuSiQue reader reply); **rollback_baseline:** `d6f4535`.
+- **mechanism:** Same marginal-gain addition as `C10`, but removes `dup_victims` bypass and protects ranks `0..2`, `sole_path_carriers`, and question/top-1 anchored titles. Zero new embedding calls; strict rendered-prompt token guard (`prompt_tokens <= control_prompt_tokens`); Gold offline-only (`runtime_gold_access=none`).
+- **artifacts (untracked):** `experiment/experiment_results/c11/full-20261204/{hotpotqa,two_wiki,musique}/full/offline-metrics.json`.
+
+| Dataset | H0 EM / F1 / AR | C7a EM / F1 / AR | C11 EM / F1 / AR | C11 vs C7a EM Δ [95% CI] (p) | C11 vs H0 EM Δ [95% CI] | C11 vs C7a AR Δ (W/L) | E2E Token Saving vs H0 |
+|---|---|---|---|---|---|---|---|
+| HotpotQA | 51.4 / 67.31 / 72.7 | 51.6 / 67.22 / 72.0 | **54.0 / 69.86 / 80.4** | **+2.4 [+1.3, +3.6]** (`p=1.9e-5`) | **+2.6 [+1.0, +4.3]** | **+8.4 pp** (87/3) | **67.07%** |
+| 2Wiki | 54.7 / 63.53 / 66.8 | 55.3 / 64.52 / 67.0 | **56.8 / 66.13 / 76.0** | **+1.5 [+0.3, +2.7]** (`p=0.0119`) | **+2.1 [+0.3, +3.9]** | **+9.0 pp** (91/1) | **60.08%** |
+| MuSiQue | 28.1 / 38.91 / 34.1 | 28.2 / 39.34 / 34.3 | 27.5 / 38.75 / **35.0** | −0.7 [−1.6, +0.1] (`p=0.968`) | −0.6 [−2.1, +0.9] | **+0.7 pp** (15/8) | **58.91%** |
+
+- **selection:** `hold` for three-dataset EM promotion (massive statistically significant EM + AR + 60–67% token win on HotpotQA and 2Wiki, plus positive AR@Match `+0.7 pp` and `58.91%` token saving on MuSiQue; MuSiQue EM delta `−0.7 pp` vs C7a / `−0.6 pp` vs H0 is non-significant and slightly below the strict `>= −1.0 pp` CI lower bound).
