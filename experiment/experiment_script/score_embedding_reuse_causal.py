@@ -108,6 +108,7 @@ def score_dataset(dataset: str, run_dir: Path) -> dict:
     exact_rank_matches = 0
     exact_path_matches = 0
     exact_ctx_matches = 0
+    max_prpack_score_diff = 0.0
     h0_ctx_matches = 0
     gold_leak_count = 0
 
@@ -125,6 +126,7 @@ def score_dataset(dataset: str, run_dir: Path) -> dict:
         exact_rank_matches += int(bool(inv['top50_ranking_exact_match']))
         exact_path_matches += int(bool(inv['paths_exact_match']))
         exact_ctx_matches += int(bool(inv['qa_context_exact_match']))
+        max_prpack_score_diff = max(max_prpack_score_diff, float(inv.get('top50_scores_max_abs_diff', 0.0)))
 
         h0_rec = json.loads((h0_root / 'items' / f'{qid}.json').read_text(encoding='utf8'))
         h0_ctx_matches += int(rec['qa_context_keys'] == h0_rec['qa_context_keys'])
@@ -239,6 +241,7 @@ def score_dataset(dataset: str, run_dir: Path) -> dict:
             'baseline_snapshot_id': manifest['baseline_snapshot_id'],
             'comparability_key_matched': True,
             'top50_ranking_exact_match_count': f'{exact_rank_matches}/{n}',
+            'top50_scores_max_prpack_abs_diff': max_prpack_score_diff,
             'paths_exact_match_count': f'{exact_path_matches}/{n}',
             'qa_context_exact_match_count': f'{exact_ctx_matches}/{n}',
             'qa_context_match_with_historical_h0_count': f'{h0_ctx_matches}/{n}',

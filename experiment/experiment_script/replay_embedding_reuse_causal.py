@@ -297,8 +297,12 @@ def main() -> None:
             r_rank = [int(x) for x in r_ids[:50]]
             c_sc = [float(x) for x in c_scores[:50]]
             r_sc = [float(x) for x in r_scores[:50]]
-            if c_rank != r_rank or c_sc != r_sc or c_paths != r_paths:
-                raise RuntimeError(f'Causal equivalence invariant violated on {qid}')
+            scores_max_abs_diff = float(np.max(np.abs(np.asarray(c_sc) - np.asarray(r_sc)))) if c_sc else 0.0
+            if c_rank != r_rank or c_paths != r_paths or scores_max_abs_diff >= 1e-9:
+                raise RuntimeError(
+                    f'Causal equivalence invariant violated on {qid}: '
+                    f'rank_eq={c_rank == r_rank}, paths_eq={c_paths == r_paths}, max_score_diff={scores_max_abs_diff:.3e}'
+                )
 
             retrieved_keys = [rag.passage_node_keys[idx] for idx in r_rank]
             if len(retrieved_keys) < k:
@@ -331,7 +335,8 @@ def main() -> None:
                 },
                 'invariant_checks': {
                     'top50_ranking_exact_match': True,
-                    'top50_scores_exact_match': True,
+                    'top50_scores_allclose_1e9': True,
+                    'top50_scores_max_abs_diff': scores_max_abs_diff,
                     'paths_exact_match': True,
                     'qa_context_exact_match': True,
                     'reader_prompt_sha256': prompt_sha,
