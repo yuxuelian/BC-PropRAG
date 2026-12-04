@@ -81,3 +81,36 @@ All runtime artifacts remain untracked under `experiment/experiment_results/`; G
 - **Selection:** `hold` (satisfies pure three-dataset cost reduction endpoint, fails strict EM non-inferiority `>= -1` pp guard).
 
 ---
+## 2. Post-Handoff Research Iterations
+
+### `C5` (`76f5b21`: Strict causal request-local query embedding reuse)
+- **candidate_id:** `C5`
+- **candidate_commit:** `76f5b21` (wiring repair of `833bd2e` for `~1e-13` `igraph` `prpack` float64 reduction tolerance)
+- **rollback_baseline:** `b2bd2f9`
+- **parent/current quality champion:** `H0` (`aligned-main-v1`)
+- **hypothesis and scoped mechanism:** Within a single question's `ContextVar` scope (`QueryEmbeddingReuse`), reusing the identical `bge-m3` query embedding across dense passage retrieval, Stage-1 proposition search, and Stage-2 focused subgraph search reduces per-question embedding calls from `5 -> 3` (`-40%`) with zero change to ranked passages, focused paths, or reader prompts when evaluated on an identical deterministic per-question embedding oracle.
+- **constant configuration and fixed sample:** Sealed `02_indexs/{dataset}`, `bge-m3` @ `127.0.0.1:12001/v1`, `Qwen3.5-9B-AWQ-4bit` @ `127.0.0.1:9999/v1` (`temperature=0`, `enable_thinking=False`), `K_q` from `aligned-main-v1`, canonical `smoke-1` and `smoke-100` prefixes (`workers=10`, sequential dataset processes).
+- **baseline_snapshot_id / comparability-key validation:** `aligned-main-v1/{dataset}/full` — ordered-ID prefix hash, sealed index hash, model identities, prompt, and `K_q` verified matching.
+- **output roots (untracked):** `experiment/experiment_results/embedding-reuse/76f5b21-20261204T033315Z/`
+- **preflight and Gold-isolation audit:** `runtime_gold_access = none` verified across all 300 `smoke-100` and 3 `smoke-1` traces; Gold read only by `score_embedding_reuse_causal.py` after `closed.json`.
+- **mechanism invariant result (`smoke-100`):**
+  - `top-50` ranking exact match (`control == reuse`): `100/100` (`hotpotqa`), `100/100` (`two_wiki`), `100/100` (`musique`).
+  - `focused paths` exact match (`control == reuse`): `100/100`, `100/100`, `100/100` (max `prpack` float64 score diff `1.18e-12`).
+  - `qa_context_keys` exact match (`control == reuse`): `100/100`, `100/100`, `100/100` (`qa_context` match vs historical `H0`: `98/100`, `100/100`, `100/100`).
+- **answer metrics (`smoke-100`, MRQA / matched norm):**
+  - `hotpotqa`: EM `57.00% / 56.00%`, F1 `70.89% / 71.64%`; causal paired $\Delta\text{EM} = 0.00\text{ pp}$, 95% CI `[0.00, 0.00] pp`.
+  - `two_wiki`: EM `51.00% / 51.00%`, F1 `58.27% / 58.23%`; causal paired $\Delta\text{EM} = 0.00\text{ pp}$, 95% CI `[0.00, 0.00] pp`.
+  - `musique`: EM `31.00% / 31.00%`, F1 `38.71% / 39.39%`; causal paired $\Delta\text{EM} = 0.00\text{ pp}$, 95% CI `[0.00, 0.00] pp`.
+- **retrieval & evidence metrics (`smoke-100`):**
+  - `hotpotqa`: R@1 `40.00%`, R@2 `62.50%`, R@5 `80.00%`, R@Match `88.50%`, AR@Match `81.00%` (identical to `H0`).
+  - `two_wiki`: R@1 `37.00%`, R@2 `60.25%`, R@5 `79.25%`, R@Match `83.25%`, AR@Match `62.00%` (identical to `H0`).
+  - `musique`: R@1 `27.08%`, R@2 `42.50%`, R@5 `57.83%`, R@Match `65.08%`, AR@Match `38.00%` (identical to `H0`).
+- **resource metrics (`smoke-100`, `control -> reuse`):**
+  - Embedding calls: `4.99 -> 2.99` (`-40.08%`), `5.00 -> 3.00` (`-40.00%`), `5.00 -> 3.00` (`-40.00%`), Holm-adjusted $p = 3.0 \times 10^{-5}$ on all 3 datasets.
+  - Embedding tokens: `2391.16 -> 2342.42` (`-2.04%`), `2472.82 -> 2432.12` (`-1.65%`), `2221.48 -> 2172.54` (`-2.20%`), Holm-adjusted $p = 3.0 \times 10^{-5}$ on all 3 datasets.
+  - End-to-end total tokens (`emb + llm`): `3526.58 -> 3477.84` (`-1.38%`), `4074.43 -> 4033.73` (`-1.00%`), `3713.01 -> 3664.07` (`-1.32%`), Holm-adjusted $p = 3.0 \times 10^{-5}$ on all 3 datasets.
+- **paired-comparison validity and result:** Valid strict single-variable causal comparison; passes both Holm-adjusted cost primary endpoint ($p = 3 \times 10^{-5} < 0.05$) and EM non-inferiority guard (`[0.0, 0.0] pp >= -1.0 pp`) across all three datasets at `smoke-100`.
+- **selection:** `promote` (at `smoke-100` cost-optimization track; `full` 1,000-item execution gated on explicit post-`smoke-100` human approval per `rag-experiment-gate`).
+- **rationale and permitted reuse:** Mathematically lossless intra-request deduplication of identical query embeddings; safe to combine as standard retrieval infrastructure once approved for `full`.
+
+---
