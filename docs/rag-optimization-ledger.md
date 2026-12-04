@@ -218,3 +218,16 @@ Proposed confirmation: C7a is the mechanism control; H0 remains the external qua
   - Total model tokens: `117,123 -> 114,877` (`-2,246` tokens vs `C7a`, `67.43%` reduction vs `H0`).
 - **selection:** `hold` (positive directional signal on EM, F1, full-evidence coverage, and token cost simultaneously at `smoke-100`; requires approved `full` / cross-dataset confirmation for statistical significance).
 - **artifacts (untracked):** `experiment/experiment_results/c10/{gate1,gate100}/`, offline summary `experiment/experiment_results/c10/gate100/offline-metrics.json`.
+
+### C10 (`d6f4535`): three-dataset `full` (1,000 items each) paired evaluation
+
+- **commit:** `d6f4535` (reused verified 100-item `gate100` prefix on HotpotQA; ran `smoke-1` on 2Wiki/MuSiQue, then `full` 1,000/1,000 on all three datasets; `runtime_gold_access=none`).
+- **artifacts (untracked):** `experiment/experiment_results/c10/full-20261204/{hotpotqa,two_wiki,musique}/full/offline-metrics.json`.
+
+| Dataset | H0 EM / F1 / AR | C7a EM / F1 / AR | C10 EM / F1 / AR | C10 vs C7a EM Δ [95% CI] (p) | C10 vs H0 EM Δ [95% CI] | C10 vs C7a AR Δ (W/L) | E2E Token Saving vs H0 |
+|---|---|---|---|---|---|---|---|
+| HotpotQA | 51.4 / 67.31 / 72.7 | 51.6 / 67.22 / 72.0 | **54.0 / 70.03 / 80.5** | **+2.4 [+1.3, +3.6]** (`p=3.5e-5`) | **+2.6 [+0.9, +4.3]** | **+8.5 pp** (88/3) | **67.08%** |
+| 2Wiki | 54.7 / 63.53 / 66.8 | 55.3 / 64.52 / 67.0 | **57.2 / 66.51 / 76.4** | **+1.9 [+0.6, +3.2]** (`p=0.0033`) | **+2.5 [+0.7, +4.3]** | **+9.4 pp** (96/2) | **60.12%** |
+| MuSiQue | 28.1 / 38.91 / 34.1 | 28.2 / 39.34 / 34.3 | 26.9 / 38.48 / 34.5 | −1.3 [−2.3, −0.4] (`p=0.999`) | −1.2 [−2.7, +0.3] | +0.2 pp (16/14) | 58.93% |
+
+- **selection:** `hold` (breakthrough quality + cost win on HotpotQA and 2Wiki simultaneously: `+2.5–2.6 pp` EM over `H0`, `+8.5–9.4 pp` full-evidence coverage, and `60–67%` E2E token savings; fails on MuSiQue `−1.3 pp` because MuSiQue has multiple distinct paragraphs sharing the same Wikipedia article title, so `dup_victims` evicted distinct supporting paragraphs).
