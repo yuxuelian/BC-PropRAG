@@ -197,3 +197,24 @@ Proposed confirmation: C7a is the mechanism control; H0 remains the external qua
 - C9 vs C7a: 0 EM wins / 99 ties / 1 loss; Δ −1 pp, exploratory paired bootstrap 95% CI [−3, 0] pp, exact one-sided improvement p=1. Input −66 tokens, generation +1. Reduction vs H0 was 66.81%, versus C7a's 66.79% on the same prefix; this counts model tokens, not tokenizer compute or latency.
 - **Selection: reject this exact swap rule for advancement.** No quality gain and only 2% activation on the fixed sample. The larger candidate pool alone is not evidence that swapping helps; a swap can discard useful evidence. Do not promote C9, launch its full run, or extrapolate to other datasets. Keep C7a as the cost reference. For a new hypothesis, score evidence retained as well as gained, and evaluate on data not used to design the rule.
 - Artifacts: `experiment/experiment_results/c9/{gate1,gate100}`. Reproduce the offline audit without inference with `experiment/experiment_script/score_c9.py` on a copy of `gate100` without `offline-metrics.json` (the scorer refuses overwrite).
+
+### C10 (`da03521`): marginal-gain & uniqueness-guarded single-slot swap — HotpotQA ablation
+
+- **candidate_id:** `C10`; **candidate_commit:** `da03521`; **rollback_baseline:** `6d9f13f`; **mechanism control:** `C7a` (`9ad1785-full-20261204/hotpotqa/full`); **external quality reference:** `H0` (`aligned-main-v1/hotpotqa/full`).
+- **mechanism:** Within `C7a`'s frozen `top-50` pool, propose a single-slot replacement when an uncovered question-entity title (priority 1) or uncovered top-2 bridge-entity title within `rnk[k:k+20]` (priority 2) exists, and evict only a replaceable victim in `ctx[1:k]` (duplicate title first, else neither mentioned in the question/top-1 anchor nor the sole carrier of a selected `C7a` path proposition) that satisfies the exact rendered-prompt token guard (`prompt_tokens <= control_prompt_tokens`). Zero new embedding calls; Gold offline-only.
+- **gate1 (`smoke-1`):** `1/1` passed wiring (`runtime_gold_access=none`).
+- **gate100 (`smoke-100`, `workers=10`):** `100/100` completed (`0` failed), `24` proposed swaps, `18` accepted under the strict token cap (`18` local reader calls, `0` new embedding calls).
+
+| Arm | Matched EM | Token-F1 | Complete evidence in reader context | Embedding + reader tokens | Saving vs H0 |
+|---|---:|---:|---:|---:|---:|
+| H0 | 56.0% | 71.91% | 81.0% | 352,662 | — |
+| C7a (control) | 54.0% | 66.96% | 79.0% | 117,123 | 66.79% |
+| C10 (swap-on) | 55.0% | 67.56% | 82.0% | 114,877 | 67.43% |
+
+- **paired C10 vs C7a (`smoke-100`):**
+  - Matched EM: `+1.0 pp` (`2` wins / `1` loss / `97` ties, 95% bootstrap CI `[-2.0, +4.0] pp`, one-sided exact binomial `p = 0.50`).
+  - Token-F1: `+0.60 pp` (`66.96% -> 67.56%`).
+  - Full-evidence coverage (`AR@Match`): `+3.0 pp` (`79.0% -> 82.0%`, `4` wins / `1` loss, one-sided exact binomial `p = 0.1875`; surpasses `H0`'s `81.0%`).
+  - Total model tokens: `117,123 -> 114,877` (`-2,246` tokens vs `C7a`, `67.43%` reduction vs `H0`).
+- **selection:** `hold` (positive directional signal on EM, F1, full-evidence coverage, and token cost simultaneously at `smoke-100`; requires approved `full` / cross-dataset confirmation for statistical significance).
+- **artifacts (untracked):** `experiment/experiment_results/c10/{gate1,gate100}/`, offline summary `experiment/experiment_results/c10/gate100/offline-metrics.json`.
