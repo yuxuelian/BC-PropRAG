@@ -29,6 +29,7 @@ def main():
     p.add_argument('output', type=Path)
     p.add_argument('--stage', choices=['smoke-1', 'smoke-100'], required=True)
     p.add_argument('--workers', type=int, default=10)
+    p.add_argument('--format-only', action='store_true', help='Remove repeated passage labels without changing evidence')
     args = p.parse_args()
     n = 1 if args.stage == 'smoke-1' else 100
     out = args.output.resolve()
@@ -56,7 +57,7 @@ def main():
                     source=str(src), source_sha256=sha(src / 'run-manifest.json'),
                     source_commit=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
                     gold_used=False, scope='reader-only replay', model=MODEL, endpoint=BASE,
-                    planned_max_llm_calls=2*n, retries=0, status='running')
+                    format_only=args.format_only, planned_max_llm_calls=2*n, retries=0, status='running')
     atomic(out / 'manifest.json', manifest)
 
     def one(entry):
@@ -67,8 +68,8 @@ def main():
         keys = record['qa_context_keys']
         if not all(k.startswith('chunk-') for k in keys):
             raise ValueError('invalid passage key')
-        contexts = {'control': keys, 'compact': compact_context(keys, q['question'], record['retrieval']['paths'], provenance_map)}
-        result = {'id': q['id'], 'changed': contexts['control'] != contexts['compact']}
+        contexts = {'control': keys, 'compact': keys if args.format_only else compact_context(keys, q['question'], record['retrieval']['paths'], provenance_map)}
+        result = {'id': q['id'], 'changed': contexts['control'] != contexts['compact'] or bool(keys and args.format_only)}
         for arm in (('control','compact') if i%2==0 else ('compact','control')):
             if not result['changed'] and 'control' in result:
                 result['compact'] = dict(result['control'], reused=True)
@@ -76,7 +77,8 @@ def main():
             if not result['changed'] and 'compact' in result:
                 result['control'] = dict(result['compact'], reused=True)
                 continue
-            prompt = PROMPT.substitute(question=q['question'], passages=''.join('Wikipedia Title: '+k.removeprefix('chunk-')+'\n\n' for k in contexts[arm]))
+            label = '' if args.format_only and arm == 'compact' else 'Wikipedia Title: '
+            prompt = PROMPT.substitute(question=q['question'], passages=''.join(label+k.removeprefix('chunk-')+'\n\n' for k in contexts[arm]))
             payload = dict(model=MODEL, messages=[dict(role='user',content=prompt)], temperature=0,
                            max_tokens=4000, enable_thinking=False, chat_template_kwargs=dict(enable_thinking=False))
             request = Request(BASE+'/chat/completions', json.dumps(payload).encode(), {'Content-Type':'application/json'})
