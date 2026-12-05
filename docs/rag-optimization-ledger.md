@@ -357,3 +357,17 @@ Proposed confirmation: C7a is the mechanism control; H0 remains the external qua
   - `SlotMMR_07`: HotpotQA `53.60 / 72.00`, 2Wiki `55.90 / 65.80`, MuSiQue `22.30 / 26.60` (Macro EM `43.93%`, Macro AC `54.80%`).
 - **`DenseRAG + Swap` (anchor swap without proposition-path carrier protection on `DenseRAG`):**
   - HotpotQA `54.90 / 75.60`, 2Wiki `50.20 / 46.60`, MuSiQue `19.40 / 19.20` (Macro EM `41.50%`, `+1.67 pp` over `DenseRAG`; `BG-PropRAG` still leads by `+3.97 pp` Macro EM and `+11.60 pp` Macro AC@5).
+
+
+### Seed=43 Round-5 Audit (`seed43-r5-protection-split`): Independent Split of Anchor Protection vs Sole-Path-Carrier Protection & 12-Way MMR Holm Audit
+
+- **rollback_baseline:** `135d742`
+- **script:** `experiment/experiment_script/run_seed43_r5_protection_split.py`; **summary (untracked):** `experiment/experiment_results/seed43-r5-protection-split/summary.json`.
+- **Independent protection ablations (separating $\mathcal{A}(q, p_1)$ from $\mathcal{U}(\mathcal{P}_q, \mathcal{C}_0)$):**
+  - `B_no_anchor_prot` (keep sole-carrier protection ON, turn existing anchor protection OFF): HotpotQA `54.70 / 76.10` (`783.41` tok), 2Wiki `57.60 / 71.30` (`1114.72` tok), MuSiQue `24.20 / 28.70` (`900.62` tok); 3-dataset total swaps `637` (`+97 / -24`, degradation `3.77%`), paragraph-level gold passages lost `41` (vs `26` in `AB`), `52` anchor passages evicted, `0` sole carriers evicted, Macro EM `45.50%`.
+  - `B_no_sole_only` (turn sole-carrier protection OFF, keep existing anchor protection ON): HotpotQA `55.40 / 77.90` (`781.47` tok), 2Wiki `58.10 / 72.20` (`1114.69` tok), MuSiQue `24.10 / 28.80` (`897.79` tok); 3-dataset total swaps `660` (`+104 / -20`, degradation `3.03%`), paragraph-level gold passages lost `28`, `83` sole carriers evicted, `0` anchor passages evicted, Macro EM `45.87%`.
+  - `B_no_unique` (both protections OFF): total swaps `696` (`+105 / -23`, degradation `3.30%`), paragraph-level gold passages lost `50`, `95` sole carriers and `66` anchor passages evicted, Macro EM `45.80%`.
+- **12-Way Joint Holm Family (`AB` vs 4 constrained MMR variants $\times$ 3 datasets):**
+  - All 12 paragraph-level AC@5 comparisons remain statistically significant after 12-way Holm adjustment ($p_H \le 1.07 \times 10^{-2}$).
+  - On 2WikiMultiHopQA, EM gains over `MMR(0.7)` ($+2.40$ pp, $p_H = 0.0321$) and `Slot-MMR(0.5)` ($+2.20$ pp, $p_H = 0.0422$) remain statistically significant after 12-way Holm adjustment.
+- **Corpus Hash Collision Audit:** Across all 12 methods (`180,000/180,000` retrieved context slots), corpus mapping is 100%; title-body concatenation vs explicit delimiter boundary collisions = `0` on all 3 corpora; whitespace/case merges (`1`, `34`, `4`) are purely spacing differences of identical passages.
