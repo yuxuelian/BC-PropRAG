@@ -371,3 +371,17 @@ Proposed confirmation: C7a is the mechanism control; H0 remains the external qua
   - All 12 paragraph-level AC@5 comparisons remain statistically significant after 12-way Holm adjustment ($p_H \le 1.07 \times 10^{-2}$).
   - On 2WikiMultiHopQA, EM gains over `MMR(0.7)` ($+2.40$ pp, $p_H = 0.0321$) and `Slot-MMR(0.5)` ($+2.20$ pp, $p_H = 0.0422$) remain statistically significant after 12-way Holm adjustment.
 - **Corpus Hash Collision Audit:** Across all 12 methods (`180,000/180,000` retrieved context slots), corpus mapping is 100%; title-body concatenation vs explicit delimiter boundary collisions = `0` on all 3 corpora; whitespace/case merges (`1`, `34`, `4`) are purely spacing differences of identical passages.
+
+### Seed=43 Round-6 Closure: Reproducible 12-Way Audit Script & Figure-Data Consistency Check
+
+- **rollback_baseline:** `1a71c6a`
+- **New offline script:** `experiment/experiment_script/seed43_stats_12way.py` (no LLM calls; recomputes the 4 constrained-MMR-variant x 3 dataset family from the stored per-question JSON).
+  - Recomputed values match manuscript Table 2 (`tab:paired_stats`) on **all 12 rows** for `delta_EM`, EM win/loss counts, `p_H(EM)`, `delta_AC@5`, AC win/loss counts, `p_H(AC@5)`, and `delta_Tok(%)`: **0 mismatches**.
+  - Reproduction note: the manuscript's AC@5 is **paragraph-level** (gold passage identity = `sha256(title+body)` lowercased/whitespace-stripped, first 16 hex chars). Using title-level normalisation instead yields MuSiQue `+1.70 pp` (`37/20`) instead of the reported `+2.20 pp` (`36/14`); the script pins the paragraph-level definition.
+  - Token family `p_H` is constant at `2.40 x 10^-4`; the largest AC@5 `p_H` is `1.07 x 10^-2`.
+- **Figure 3 (Pareto) data-consistency audit:** re-ran `make_pareto.py` from raw per-question JSON and diffed against the TikZ embedded in `manuscript-zh.tex`.
+  - **Bug found and fixed:** panel (b) (EM vs measured latency) plotted arm `A` at panel (a)'s x-coordinate `1.411`; the correct value is `2.470` (macro latency `4.490 s`, axis `latency/12*6.6`). Fixed in `manuscript-zh.tex`.
+  - After the fix the embedded TikZ is **line-for-line identical** to the regenerated figure; panel (a) has 12 points, panel (b) 9 (`Dense+Swap` and both `Slot-MMR` variants have no end-to-end latency records and are drawn in panel (a) only, as the caption states). All coordinates agree with Table 1 macro averages within `0.0008` axis units.
+  - The strict non-dominated frontier on the EM-Token plane over all 12 methods is exactly `Dense+Swap`, `MMR(0.7)`, `AB`, `B`, matching the text and caption.
+- **Bibliography verification (67 entries):** verified entry-by-entry against doi.org / Crossref / ACL Anthology / arXiv / Semantic Scholar / Nature. 43 strong (landing-page title verbatim + metadata fields), 15 existence-level, 8 DOI-less classics, 1 partial (`kirubavathi2026vgrag`: title/authors/DOI/year confirmed; volume 16 and article number 67853 not exposed by Crossref, consistent with the journal's article-number convention - author to confirm against the final PDF). Ledger: `../BG-PropRAG-sage/review/bib-verification-ledger.md`. Full-text PDF-level claim verification was **not** performed and is recorded as such.
+- **Final dual-file compile check:** copying only `manuscript-zh.tex` + `references.bib` + journal template files into an empty directory and running `xelatex -> bibtex -> xelatex -> xelatex` exits `0`, produces a 15-page PDF with `0` Warnings, `0` Errors, `0` Overfull `\hbox`, `0` undefined references, and `0` BibTeX warnings.
