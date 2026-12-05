@@ -311,3 +311,19 @@ Proposed confirmation: C7a is the mechanism control; H0 remains the external qua
 - **Budget Sensitivity (`K=4, 5, 10`, `H0` vs `AB`):**
   - `K=4`: HotpotQA `51.50 -> 53.20` (`-78.4%` tok), 2Wiki `52.40 -> 56.80` (`-73.8%` tok), MuSiQue `23.20 -> 22.80` (`-74.6%` tok).
   - `K=10`: HotpotQA `56.50 -> 59.20` (`-58.7%` tok), 2Wiki `54.90 -> 56.50` (`-46.9%` tok), MuSiQue `27.20 -> 26.90` (`-54.8%` tok).
+
+
+### Seed=43 Round-2 P0/P1 Fixes (`seed43-r2-fixes`): Fair `A+Budgeted-MMR`, `AB_FirstFeasible`, Exact `A1`/`A2` Prompt-Hash Replay, and Protection Evidence-Loss Audit
+
+- **script:** `experiment/experiment_script/run_seed43_r2_fixes.py`; **summary:** `experiment/experiment_results/seed43-r2-fixes/seed43-r2-fixes-summary.json`.
+- **P0-1 Exact `A1`/`A2` EM/F1 (prompt-hash verified, 0 improper reuse):**
+  - `A1`: HotpotQA `53.00 / 64.98` (9 rerun), 2Wiki `53.50 / 60.21` (7 rerun), MuSiQue `24.20 / 35.20` (9 rerun).
+  - `A2`: HotpotQA `51.50 / 63.84` (6 rerun), 2Wiki `54.30 / 60.80` (3 rerun), MuSiQue `23.40 / 33.72` (2 rerun).
+- **P0-2 Exact `embeddings.create()` call trace under `graph_search_with_proposition_entities`:**
+  - `H0` = `3` query + `2` path re-encoding = `5`; `A1` = `1` + `2` = `3`; `A2` = `3` + `0` = `3`; `A` = `1` + `0` = `1`.
+- **P0-4 Same-Pool Same-Budget `A+Budgeted-MMR` (`K=5`, exact same window $W$, victims $V$, and token guard $\tau(C')\le\tau(C_0)$):**
+  - `A+Budgeted-MMR` ($\lambda=0.5$): HotpotQA `52.80` EM / `68.30` AC@5, 2Wiki `55.80` / `65.30`, MuSiQue `23.10` / `31.60` (Macro EM `43.90%`, Macro AC@5 `55.07%`).
+  - `A+Budgeted-MMR` ($\lambda=0.7$): HotpotQA `54.20` EM / `72.00` AC@5, 2Wiki `55.30` / `65.70`, MuSiQue `22.50` / `31.70` (Macro EM `44.00%`, Macro AC@5 `56.47%`).
+  - `BG-PropRAG (AB)`: Macro EM **`45.47%`** (`+1.57 pp` vs $\lambda=0.5$, `+1.47 pp` vs $\lambda=0.7$), Macro AC@5 **`60.27%`** (`+5.20 pp` vs $\lambda=0.5$, `+3.80 pp` vs $\lambda=0.7$).
+- **P1-4 `AB_FirstFeasible`:** HotpotQA `54.50` (205 swaps), 2Wiki `57.60` (199 swaps), MuSiQue `24.10` (237 swaps, AC@5 `33.80%`).
+- **P1-5 Per-request prompt token compliance:** `A -> AB` and `H0 -> B` achieve **100.00% (3000/3000)** compliance (`inc=0`, `max_excess=0`).
