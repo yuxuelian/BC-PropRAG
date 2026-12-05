@@ -327,3 +327,18 @@ Proposed confirmation: C7a is the mechanism control; H0 remains the external qua
   - `BG-PropRAG (AB)`: Macro EM **`45.47%`** (`+1.57 pp` vs $\lambda=0.5$, `+1.47 pp` vs $\lambda=0.7$), Macro AC@5 **`60.27%`** (`+5.20 pp` vs $\lambda=0.5$, `+3.80 pp` vs $\lambda=0.7$).
 - **P1-4 `AB_FirstFeasible`:** HotpotQA `54.50` (205 swaps), 2Wiki `57.60` (199 swaps), MuSiQue `24.10` (237 swaps, AC@5 `33.80%`).
 - **P1-5 Per-request prompt token compliance:** `A -> AB` and `H0 -> B` achieve **100.00% (3000/3000)** compliance (`inc=0`, `max_excess=0`).
+
+
+### Seed=43 P1-2 Parameter Sensitivity & Exact `Oracle-Budget` (`seed43-p1-sensitivity`)
+
+- **script:** `experiment/experiment_script/run_seed43_p1_sensitivity.py`; **summary:** `experiment/experiment_results/seed43-p1-sensitivity/seed43-p1-sensitivity-summary.json`.
+- **Exact `Oracle-Budget` (`A -> Oracle@50 -> Oracle-Swap -> Oracle-Protected -> Oracle-Budget -> AB`):**
+  - HotpotQA: `65.50% -> 95.20% -> 92.20% -> 88.40% -> 83.20%` (`AB = 75.90%`, budget-feasible capture rate `58.76%`).
+  - 2Wiki: `62.80% -> 91.90% -> 81.30% -> 79.80% -> 74.60%` (`AB = 71.60%`, budget-feasible capture rate `74.58%`).
+  - MuSiQue: `31.00% -> 66.10% -> 52.30% -> 49.20% -> 44.20%` (`AB = 33.30%`, budget-feasible capture rate `17.42%`).
+- **Module B Parameter Sensitivity (`W in {10, 20, 40}`, `r in {1, 2, 3}`):**
+  - `W=10, r=3`: HotpotQA `54.40 / 75.20`, 2Wiki `57.40 / 70.10`, MuSiQue `24.20 / 32.90` (Macro EM `45.33%`).
+  - `W=20, r=3` (default `AB`): HotpotQA `54.50 / 75.90`, 2Wiki `57.70 / 71.60`, MuSiQue `24.20 / 33.30` (Macro EM `45.47%`).
+  - `W=40, r=3`: HotpotQA `54.70 / 76.10`, 2Wiki `57.70 / 73.00`, MuSiQue `24.20 / 33.40` (Macro EM `45.53%`).
+  - `W=20, r=1`: HotpotQA `55.10 / 77.10`, 2Wiki `57.50 / 72.40`, MuSiQue `24.30 / 33.80` (Macro EM `45.63%`).
+  - `W=20, r=2`: HotpotQA `55.00 / 76.70`, 2Wiki `57.40 / 72.30`, MuSiQue `24.20 / 33.70` (Macro EM `45.53%`).
