@@ -342,3 +342,18 @@ Proposed confirmation: C7a is the mechanism control; H0 remains the external qua
   - `W=40, r=3`: HotpotQA `54.70 / 76.10`, 2Wiki `57.70 / 73.00`, MuSiQue `24.20 / 33.40` (Macro EM `45.53%`).
   - `W=20, r=1`: HotpotQA `55.10 / 77.10`, 2Wiki `57.50 / 72.40`, MuSiQue `24.30 / 33.80` (Macro EM `45.63%`).
   - `W=20, r=2`: HotpotQA `55.00 / 76.70`, 2Wiki `57.40 / 72.30`, MuSiQue `24.20 / 33.70` (Macro EM `45.53%`).
+
+
+### Seed=43 Final Audit (`seed43-final-audit`): Strict Nested Paragraph-Level Oracle, Standalone $T_{\text{selection}}$, Slot-Aware `SlotMMR`, and `DenseRAG_Swap`
+
+- **script:** `experiment/experiment_script/run_seed43_final_audit.py`; **summary:** `experiment/experiment_results/seed43-final-audit/seed43-final-audit-summary.json`.
+- **Standalone Module B online selection latency $T_{\text{selection}}$:** HotpotQA `3.23 ms`, 2Wiki `3.99 ms`, MuSiQue `3.59 ms` (`0.003–0.004 s`).
+- **Strict nested paragraph-level Oracle (`Oracle@50 >= Oracle-Swap >= Oracle-Prot >= Oracle-Bud >= AB`):**
+  - HotpotQA: `95.20% >= 92.20% >= 88.40% >= 83.20% >= 75.90%`
+  - 2Wiki: `91.90% >= 81.30% >= 79.90% >= 74.70% >= 71.60%`
+  - MuSiQue: `62.30% >= 47.20% >= 43.80% >= 38.70% >= 28.70%`
+- **Slot-Aware `A+Budgeted-MMR` (`S_MMR(p, i)` excluding evicted $p_i$):**
+  - `SlotMMR_05`: HotpotQA `52.70 / 68.10`, 2Wiki `55.50 / 65.20`, MuSiQue `22.70 / 26.20` (Macro EM `43.63%`, Macro AC `53.17%`).
+  - `SlotMMR_07`: HotpotQA `53.60 / 72.00`, 2Wiki `55.90 / 65.80`, MuSiQue `22.30 / 26.60` (Macro EM `43.93%`, Macro AC `54.80%`).
+- **`DenseRAG + Swap` (anchor swap without proposition-path carrier protection on `DenseRAG`):**
+  - HotpotQA `54.90 / 75.60`, 2Wiki `50.20 / 46.60`, MuSiQue `19.40 / 19.20` (Macro EM `41.50%`, `+1.67 pp` over `DenseRAG`; `BG-PropRAG` still leads by `+3.97 pp` Macro EM and `+11.60 pp` Macro AC@5).
