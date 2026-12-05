@@ -298,3 +298,16 @@ Proposed confirmation: C7a is the mechanism control; H0 remains the external qua
 - **External baselines retrieval/coverage (`ER@5` / `AC@5`):**
   - `DenseRAG`: HotpotQA `83.55` / `68.70`, 2Wiki `71.73` / `41.80`, MuSiQue `56.13` / `21.70`.
   - `PropRAG_MMR`: HotpotQA `63.05` / `32.30`, 2Wiki `60.22` / `25.20`, MuSiQue `50.22` / `14.10`.
+
+
+### Seed=43 Review-Fix Full Evaluation (`seed43-review-fixes`): External Baselines (`DenseRAG`, `HippoRAG2`, `PropRAG+MMR`), Corrected Module B Internal Ablations, and Budget Sensitivity (`K=4, 10`)
+
+- **script:** `experiment/experiment_script/run_seed43_all_review_fixes.py`; **summary:** `experiment/experiment_results/seed43-review-fixes/seed43-review-fixes-summary.json`.
+- **External Baselines (`K=5`, exact `READER_PROMPT`, 1,000 items each):**
+  - `DenseRAG (BGE-M3)`: HotpotQA `52.20 / 65.08 / 68.70 / 769.37`, 2Wiki `47.70 / 53.68 / 41.80 / 1004.14`, MuSiQue `19.60 / 30.24 / 21.70 / 873.13` (Macro EM `39.83%`, Macro E2E Tok `882.21`).
+  - `HippoRAG2 (K=5)`: HotpotQA `56.00 / 69.51 / 77.70 / 3853.24`, 2Wiki `55.70 / 62.09 / 69.20 / 4503.65`, MuSiQue `24.50 / 35.54 / 31.80 / 3995.41` (Macro EM `45.40%`, Macro E2E Tok `4117.43`).
+  - `PropRAG + MMR` ($\lambda=0.5$): HotpotQA `42.50 / 53.47 / 32.30 / 3173.83`, 2Wiki `43.20 / 48.64 / 25.20 / 3677.01`, MuSiQue `14.50 / 25.01 / 14.10 / 2990.99` (Macro EM `33.40%`, Macro E2E Tok `3280.61`).
+  - `BG-PropRAG (AB)`: Macro EM **`45.47%`**, Macro AC@5 **`60.27%`**, Macro E2E Tok **`932.79`** — dominates `HippoRAG2` (`-77.3%` E2E tokens, higher Macro EM & AC@5), `PropRAG (H0)` (`-70.9%` tokens, `+1.80 pp` EM), `PropRAG + MMR` (`+12.07 pp` EM), and `DenseRAG` (`+5.64 pp` EM at comparable tokens).
+- **Budget Sensitivity (`K=4, 5, 10`, `H0` vs `AB`):**
+  - `K=4`: HotpotQA `51.50 -> 53.20` (`-78.4%` tok), 2Wiki `52.40 -> 56.80` (`-73.8%` tok), MuSiQue `23.20 -> 22.80` (`-74.6%` tok).
+  - `K=10`: HotpotQA `56.50 -> 59.20` (`-58.7%` tok), 2Wiki `54.90 -> 56.50` (`-46.9%` tok), MuSiQue `27.20 -> 26.90` (`-54.8%` tok).
