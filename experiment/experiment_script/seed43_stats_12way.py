@@ -1,33 +1,17 @@
 #!/usr/bin/env python3
-"""Round-5 P0-2: 12-way MMR-family paired significance audit (reproducible).
+"""Complete reproducible paired statistical audit for Table 2 (all 24 rows)
+and Section 5.2 2x2 factorial interaction effects on seed=43.
 
-Comparison family (defined in manuscript section 4.4):
-    4 MMR variants x 3 datasets = 12 paired comparisons
-      variants : MMR(0.5), MMR(0.7), Slot-MMR(0.5), Slot-MMR(0.7)
-      base     : BG-PropRAG (AB)
-    metrics    : paragraph-level AC@5, exact match (EM), end-to-end tokens
+ families & protocol (matching manuscript Section 4.4 verbatim):
+   1. Core 2x2 comparisons: {A vs H0, B vs H0, AB vs H0, AB vs A}, each adjusted
+      across the 3 datasets via Holm step-down (family size = 3).
+   2. Constrained MMR family: AB vs {MMR(0.5), MMR(0.7), Slot-MMR(0.5), Slot-MMR(0.7)}
+      across the 3 datasets, jointly adjusted via Holm step-down (family size = 12)
+      separately for EM, paragraph-level AC@5, and end-to-end tokens.
 
-Statistics per comparison:
-  * McNemar exact two-sided p on EM win/loss question counts
-  * 95% paired bootstrap CI of the mean difference (10000 resamples, uncorrected)
-  * two-sided sign-flip permutation p (50000 sign flips)
-  * Holm adjustment across each 12-element family separately for
-    EM / AC@5 / tokens (reported as p_H)
-
-Metric definitions (identical to the manuscript):
-  * EM         : MRRQA normalised exact match against gold answers/aliases
-  * paragraph-level AC@5 : every gold paragraph (sha256 identity of title+body)
-                 present among the 5 retrieved context slots
-  * tokens     : end-to-end billed token count (embedding + LLM in/out)
-
-Inputs (offline only, no LLM calls):
-  * AB arms        : seed43-2x2/3128f9d-20261204/{ds}/{AB,full}/items/*.json
-  * MMR/Slot arms  : seed43-2x2/3128f9d-20261204/{ds}/{MMR_05,MMR_07}/full/items/*.json
-                     seed43-final-audit/{ds}/{SlotMMR_05,SlotMMR_07}/full/items/*.json
-  * queries        : seed43-archive.queries.jsonl (first 1000 per dataset)
-
-Usage:
-  python seed43_stats_12way.py [--out summary.json]
+ Random seed = 43 for both paired bootstrap CIs (n_boot = 10000, uncorrected 95%)
+ and two-sided paired sign-flip permutation tests on tokens (R = 50000).
+ Two-sided exact McNemar test is deterministic.
 """
 from __future__ import annotations
 
@@ -42,16 +26,16 @@ import sys
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
-CODE_ROOT = HERE.parents[1] / 'BG-PropRAG-code'
+# Support running either from BG-PropRAG-sage/scripts or BG-PropRAG-code/experiment/experiment_script
+if (HERE.parents[1] / 'BG-PropRAG-code').exists():
+    CODE_ROOT = HERE.parents[1] / 'BG-PropRAG-code'
+else:
+    CODE_ROOT = HERE.parents[1]
 EXP_SCRIPT = CODE_ROOT / 'experiment' / 'experiment_script'
 sys.path.insert(0, str(EXP_SCRIPT))
+sys.path.insert(0, str(CODE_ROOT))
 
-from score_embedding_reuse_causal import (  # noqa: E402
-    holm_adjust,
-    mrqa_scores,
-    paired_bootstrap_ci_pp,
-    sign_flip_p_one_sided_decrease,
-)
+from score_embedding_reuse_causal import holm_adjust, mrqa_scores  # noqa: E402
 
 RES_ROOT = CODE_ROOT / 'experiment' / 'experiment_results'
 BASE_2X2 = RES_ROOT / 'seed43-2x2' / '3128f9d-20261204'
@@ -61,24 +45,22 @@ SEED43_Q_ROOT = CODE_ROOT.parent / 'BG-HippoRAG2-code' / 'experiment' / 'sder-ra
 ORIG_ROOT = Path('/home/kaibo/old-2t/original_dataset')
 IDX_ROOT = CODE_ROOT / 'experiment' / 'shared' / '02_indexs_seed43'
 
-VARIANTS = {
-    'MMR_05': (R2_FIXES, 'A_BudgetedMMR_05'),          # A + Budgeted-MMR lambda=0.5
-    'MMR_07': (R2_FIXES, 'A_BudgetedMMR_07'),          # A + Budgeted-MMR lambda=0.7
-    'SlotMMR_05': (FINAL_AUDIT, 'SlotMMR_05'),          # slot-aware MMR lambda=0.5
-    'SlotMMR_07': (FINAL_AUDIT, 'SlotMMR_07'),          # slot-aware MMR lambda=0.7
-}
 DATASETS = ('hotpotqa', 'two_wiki', 'musique')
-
-
-def title_lower(ck: str) -> str:
-    return ck.removeprefix('chunk-').split('\n', 1)[0].strip().lower()
+ARMS = {
+    'H0': (BASE_2X2, 'H0'),
+    'A': (BASE_2X2, 'A'),
+    'B': (BASE_2X2, 'B'),
+    'AB': (BASE_2X2, 'AB'),
+    'MMR_05': (R2_FIXES, 'A_BudgetedMMR_05'),
+    'MMR_07': (R2_FIXES, 'A_BudgetedMMR_07'),
+    'SlotMMR_05': (FINAL_AUDIT, 'SlotMMR_05'),
+    'SlotMMR_07': (FINAL_AUDIT, 'SlotMMR_07'),
+}
+CORE_PAIRS = (('A', 'H0'), ('B', 'H0'), ('AB', 'H0'), ('AB', 'A'))
+MMR_PAIRS = (('AB', 'MMR_05'), ('AB', 'MMR_07'), ('AB', 'SlotMMR_05'), ('AB', 'SlotMMR_07'))
 
 
 def norm_para(title: str, body: str) -> str:
-    """Paragraph identity used by the manuscript's paragraph-level AC@5:
-    sha256 of the whitespace-stripped lowercased title+body, truncated to 16 hex chars.
-    Mirrors ``run_seed43_final_audit.norm_para``.
-    """
     return hashlib.sha256(re.sub(r'\s+', '', f'{title}{body}'.lower()).encode('utf8')).hexdigest()[:16]
 
 
@@ -89,7 +71,6 @@ def key_to_para_id(ck: str) -> str:
 
 
 def load_gold_para_and_ans(ds: str, corpus_pids: set[str]) -> dict[str, tuple[list[str], set[str]]]:
-    """Return {qid: (gold_answers, gold paragraph ids)} -- the paper's AC@5 gold unit."""
     import pyarrow.parquet as pq
     out: dict[str, tuple[list[str], set[str]]] = {}
     if ds == 'hotpotqa':
@@ -98,7 +79,7 @@ def load_gold_para_and_ans(ds: str, corpus_pids: set[str]) -> dict[str, tuple[li
             t_b = {t: ' '.join(s) for t, s in zip(r['context']['title'], r['context']['sentences'])}
             out[r['id']] = ([r['answer']], {norm_para(t, t_b[t]) for t in sup_t if t in t_b})
     elif ds == 'two_wiki':
-        for r in json.loads((ORIG_ROOT / '2wikimultihopqa/dev.json').read_text()):
+        for r in json.loads((ORIG_ROOT / '2wikimultihopqa/dev.json').read_text(encoding='utf8')):
             sup_t = {p[0] for p in r['supporting_facts']}
             g_p: set[str] = set()
             for st in sup_t:
@@ -107,7 +88,7 @@ def load_gold_para_and_ans(ds: str, corpus_pids: set[str]) -> dict[str, tuple[li
                 g_p.add(in_c[0] if in_c else cands[0])
             out[r['_id']] = ([r['answer']], g_p)
     elif ds == 'musique':
-        for line in (ORIG_ROOT / 'musique/musique_ans_v1.0_dev.jsonl').read_text().splitlines():
+        for line in (ORIG_ROOT / 'musique/musique_ans_v1.0_dev.jsonl').read_text(encoding='utf8').splitlines():
             if not line.strip():
                 continue
             r = json.loads(line)
@@ -122,17 +103,23 @@ def exact_two_sided_mcnemar_p(b: int, c: int) -> float:
     if n == 0:
         return 1.0
     k = min(b, c)
-    p = 2.0 * sum(math.comb(n, i) for i in range(0, k + 1)) / (2 ** n)
+    p = 2.0 * sum(math.comb(n, i) for i in range(k + 1)) / (2 ** n)
     return min(1.0, p)
 
 
-def two_sided_sign_flip_p(diffs: list[float], n_perm: int = 50000, seed: int = 20261204) -> float:
-    """Two-sided Monte-Carlo sign-flip permutation test on the paired mean difference.
+def paired_bootstrap_ci(diffs: list[float], scale: float = 100.0, n_boot: int = 10000, seed: int = 43) -> list[float]:
+    arr = np.asarray(diffs, dtype=np.float64) * scale
+    if np.all(arr == arr[0]):
+        v = round(float(arr[0]), 2)
+        return [v, v]
+    rng = np.random.default_rng(seed)
+    idx = rng.integers(0, len(arr), size=(n_boot, len(arr)))
+    means = arr[idx].mean(axis=1)
+    lo, hi = np.percentile(means, [2.5, 97.5])
+    return [round(float(lo), 2), round(float(hi), 2)]
 
-    Vectorised: draws the full (n_perm, n) sign matrix in one call, matching the
-    convention of ``sign_flip_p_one_sided_decrease`` in
-    ``score_embedding_reuse_causal.py``.
-    """
+
+def two_sided_sign_flip_p(diffs: list[float], n_perm: int = 50000, seed: int = 43) -> float:
     arr = np.asarray(diffs, dtype=np.float64)
     obs = abs(float(arr.mean()))
     rng = np.random.default_rng(seed)
@@ -142,81 +129,128 @@ def two_sided_sign_flip_p(diffs: list[float], n_perm: int = 50000, seed: int = 2
     return (exceed + 1) / (n_perm + 1)
 
 
-_EM_CACHE: dict[tuple[str, str], float] = {}
-
-
-def em_cached(ds: str, qid: str, answer: str, gold_ans: tuple[str, ...]) -> float:
-    """Cache EM per (dataset, qid, prediction) triple; the gold side is fixed."""
-    ck = (ds + '|' + qid, answer)
-    hit = _EM_CACHE.get(ck)
-    if hit is None:
-        hit = mrqa_scores(answer, list(gold_ans))[0]
-        _EM_CACHE[ck] = hit
-    return hit
-
-
-def eval_arm_items(items_dir: Path, qids: list[str], gold_map: dict, ds: str = '') -> dict:
-    ems, acs, toks = [], [], []
-    for qid in qids:
-        rec = json.loads((items_dir / f'{qid}.json').read_text(encoding='utf8'))
-        if rec.get('runtime_gold_access') != 'none' or rec.get('status') != 'success':
-            raise ValueError(f'audit fail on {qid}')
-        g_ans, g_pids = gold_map[qid]
-        em = em_cached(ds, qid, rec['answer'], g_ans)
-        ctx_pids = {key_to_para_id(k) for k in rec['qa_context_keys']}
-        ac = float(g_pids <= ctx_pids) if g_pids else 0.0
-        ems.append(em); acs.append(ac)
-        toks.append(float(rec['cost']['total_tokens']))
-    return {'em': ems, 'ac': acs, 'tok': toks}
-
-
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--out', type=Path, default=HERE / 'seed43-12way-summary.json')
     ap.add_argument('--n', type=int, default=1000)
+    ap.add_argument('--seed', type=int, default=43)
     args = ap.parse_args()
 
-    report: dict = {'split': 'seed43', 'family': '4 MMR variants x 3 datasets',
-                    'metrics': ['em', 'ac5', 'tokens'], 'comparisons': {}}
-    families: dict[str, dict[str, float]] = {m: {} for m in ('em', 'ac5', 'tokens')}
-
+    cache: dict[str, dict[str, dict[str, list[float]]]] = {ds: {} for ds in DATASETS}
     for ds in DATASETS:
         qpath = SEED43_Q_ROOT / ds / 'seed43-archive.queries.jsonl'
         qids = [json.loads(x)['id'] for x in qpath.read_text(encoding='utf8').splitlines() if x.strip()][:args.n]
         docs = json.loads((IDX_ROOT / ds / 'openie_results_prop_rag_shared.json').read_text(encoding='utf8'))['docs']
         corpus_pids = {norm_para(*(d['passage'].split('\n', 1) if '\n' in d['passage'] else (d['passage'], ''))) for d in docs}
         gold_map = load_gold_para_and_ans(ds, corpus_pids)
-        ab = eval_arm_items(BASE_2X2 / ds / 'AB' / 'full' / 'items', qids, gold_map, ds)
-        for var, (root, arm_name) in VARIANTS.items():
-            arm = eval_arm_items(root / ds / arm_name / 'full' / 'items', qids, gold_map, ds)
-            print(f'  [{ds}] AB vs {var} done', flush=True)
-            em_d = [x - y for x, y in zip(ab['em'], arm['em'])]
-            ac_d = [x - y for x, y in zip(ab['ac'], arm['ac'])]
-            tok_d = [x - y for x, y in zip(ab['tok'], arm['tok'])]
-            wins = sum(1 for x in em_d if x > 0)
-            losses = sum(1 for x in em_d if x < 0)
-            ac_wins = sum(1 for x in ac_d if x > 0)
-            ac_losses = sum(1 for x in ac_d if x < 0)
-            entry = {
-                'em_delta_pp': round(float(np.mean(em_d)) * 100, 2),
-                'em_ci95_pp': paired_bootstrap_ci_pp(em_d, n_boot=10000),
-                'em_wins': wins, 'em_losses': losses,
-                'em_mcnemar_p': exact_two_sided_mcnemar_p(wins, losses),  # unrounded: Holm needs full precision
-                'ac_delta_pp': round(float(np.mean(ac_d)) * 100, 2),
-                'ac_ci95_pp': paired_bootstrap_ci_pp(ac_d, n_boot=10000),
-                'ac_wins': ac_wins, 'ac_losses': ac_losses,
-                'ac_mcnemar_p': exact_two_sided_mcnemar_p(ac_wins, ac_losses),  # unrounded
-                'tok_delta_pct': round(float(np.mean(tok_d)) / float(np.mean(arm['tok'])) * 100, 2),
-            }
-            key = f'{ds}_{var}'
-            report['comparisons'][key] = entry
-            families['em'][key] = entry['em_mcnemar_p']
-            families['ac5'][key] = entry['ac_mcnemar_p']
-            families['tokens'][key] = two_sided_sign_flip_p(tok_d)
+        em_memo: dict[tuple[str, str], float] = {}
+        for arm_name, (root, folder) in ARMS.items():
+            ems, acs, toks = [], [], []
+            items_dir = root / ds / folder / 'full' / 'items'
+            for qid in qids:
+                rec = json.loads((items_dir / f'{qid}.json').read_text(encoding='utf8'))
+                if rec.get('runtime_gold_access') != 'none' or rec.get('status') != 'success':
+                    raise ValueError(f'audit fail on {ds}/{arm_name}/{qid}')
+                g_ans, g_pids = gold_map[qid]
+                ans = rec['answer']
+                if (qid, ans) not in em_memo:
+                    em_memo[(qid, ans)] = mrqa_scores(ans, g_ans)[0]
+                ems.append(em_memo[(qid, ans)])
+                ctx_pids = {key_to_para_id(k) for k in rec['qa_context_keys']}
+                acs.append(float(g_pids <= ctx_pids) if g_pids else 0.0)
+                toks.append(float(rec['cost']['total_tokens']))
+            cache[ds][arm_name] = {'em': ems, 'ac': acs, 'tok': toks}
 
-    report['holm_adjusted'] = {m: holm_adjust(p) for m, p in families.items()}
-    args.out.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding='utf8')
-    print(json.dumps(report, indent=2, ensure_ascii=False))
+    report: dict = {
+        'split': 'seed43',
+        'rng_seed': args.seed,
+        'n_boot': 10000,
+        'n_perm': 50000,
+        'core_comparisons': {},
+        'mmr_comparisons': {},
+        'factorial_interaction': {},
+    }
+
+    # 1. Core 2x2 families (size 3 across datasets for each pair)
+    for lhs, rhs in CORE_PAIRS:
+        pkey = f'{lhs}_vs_{rhs}'
+        raw_em, raw_ac, raw_tk = {}, {}, {}
+        per_ds = {}
+        for ds in DATASETS:
+            x, y = cache[ds][lhs], cache[ds][rhs]
+            ed = [a - b for a, b in zip(x['em'], y['em'])]
+            ad = [a - b for a, b in zip(x['ac'], y['ac'])]
+            td = [a - b for a, b in zip(x['tok'], y['tok'])]
+            ew, el = sum(v > 0 for v in ed), sum(v < 0 for v in ed)
+            aw, al = sum(v > 0 for v in ad), sum(v < 0 for v in ad)
+            raw_em[ds] = exact_two_sided_mcnemar_p(ew, el)
+            raw_ac[ds] = exact_two_sided_mcnemar_p(aw, al)
+            raw_tk[ds] = two_sided_sign_flip_p(td, 50000, args.seed)
+            per_ds[ds] = {
+                'em_delta_pp': round(float(np.mean(ed)) * 100, 2),
+                'em_ci95_pp': paired_bootstrap_ci(ed, 100.0, 10000, args.seed),
+                'em_wins': ew, 'em_losses': el,
+                'em_mcnemar_p': raw_em[ds],
+                'ac_delta_pp': round(float(np.mean(ad)) * 100, 2),
+                'ac_ci95_pp': paired_bootstrap_ci(ad, 100.0, 10000, args.seed),
+                'ac_wins': aw, 'ac_losses': al,
+                'ac_mcnemar_p': raw_ac[ds],
+                'tok_delta_pct': round(float(np.mean(td)) / float(np.mean(y['tok'])) * 100, 2),
+                'tok_perm_p': raw_tk[ds],
+            }
+        hem, hac, htk = holm_adjust(raw_em), holm_adjust(raw_ac), holm_adjust(raw_tk)
+        for ds in DATASETS:
+            per_ds[ds]['holm_p'] = {'em': hem[ds], 'ac5': hac[ds], 'tokens': htk[ds]}
+        report['core_comparisons'][pkey] = per_ds
+
+    # 2. 12-way constrained MMR family (4 variants x 3 datasets = 12)
+    mmr_raw = {'em': {}, 'ac5': {}, 'tokens': {}}
+    for ds in DATASETS:
+        for lhs, rhs in MMR_PAIRS:
+            k = f'{ds}_{rhs}'
+            x, y = cache[ds][lhs], cache[ds][rhs]
+            ed = [a - b for a, b in zip(x['em'], y['em'])]
+            ad = [a - b for a, b in zip(x['ac'], y['ac'])]
+            td = [a - b for a, b in zip(x['tok'], y['tok'])]
+            ew, el = sum(v > 0 for v in ed), sum(v < 0 for v in ed)
+            aw, al = sum(v > 0 for v in ad), sum(v < 0 for v in ad)
+            pe = exact_two_sided_mcnemar_p(ew, el)
+            pa = exact_two_sided_mcnemar_p(aw, al)
+            pt = two_sided_sign_flip_p(td, 50000, args.seed)
+            mmr_raw['em'][k] = pe
+            mmr_raw['ac5'][k] = pa
+            mmr_raw['tokens'][k] = pt
+            report['mmr_comparisons'][k] = {
+                'em_delta_pp': round(float(np.mean(ed)) * 100, 2),
+                'em_ci95_pp': paired_bootstrap_ci(ed, 100.0, 10000, args.seed),
+                'em_wins': ew, 'em_losses': el, 'em_mcnemar_p': pe,
+                'ac_delta_pp': round(float(np.mean(ad)) * 100, 2),
+                'ac_ci95_pp': paired_bootstrap_ci(ad, 100.0, 10000, args.seed),
+                'ac_wins': aw, 'ac_losses': al, 'ac_mcnemar_p': pa,
+                'tok_delta_pct': round(float(np.mean(td)) / float(np.mean(y['tok'])) * 100, 2),
+                'tok_perm_p': pt,
+            }
+    mmr_holm = {m: holm_adjust(v) for m, v in mmr_raw.items()}
+    for k in report['mmr_comparisons']:
+        report['mmr_comparisons'][k]['holm_p'] = {m: mmr_holm[m][k] for m in ('em', 'ac5', 'tokens')}
+
+    # 3. 2x2 Factorial Interaction I_AB = Y_AB - Y_A - Y_B + Y_H0
+    for ds in DATASETS:
+        ab, a, b, h0 = cache[ds]['AB'], cache[ds]['A'], cache[ds]['B'], cache[ds]['H0']
+        ie = [ab['em'][i] - a['em'][i] - b['em'][i] + h0['em'][i] for i in range(args.n)]
+        ia = [ab['ac'][i] - a['ac'][i] - b['ac'][i] + h0['ac'][i] for i in range(args.n)]
+        it = [ab['tok'][i] - a['tok'][i] - b['tok'][i] + h0['tok'][i] for i in range(args.n)]
+        report['factorial_interaction'][ds] = {
+            'em_pp': round(float(np.mean(ie)) * 100, 2),
+            'em_ci95_pp': paired_bootstrap_ci(ie, 100.0, 10000, args.seed),
+            'ac5_pp': round(float(np.mean(ia)) * 100, 2),
+            'ac5_ci95_pp': paired_bootstrap_ci(ia, 100.0, 10000, args.seed),
+            'tok': round(float(np.mean(it)), 2),
+            'tok_ci95': paired_bootstrap_ci(it, 1.0, 10000, args.seed),
+        }
+
+    args.out.write_text(json.dumps(report, indent=2, ensure_ascii=False) + '\n', encoding='utf8')
+    print(f'Saved full reproducible report to {args.out}')
 
 
 if __name__ == '__main__':
