@@ -139,7 +139,16 @@ def run_retrieval_arm(args) -> None:
     items_dir.mkdir(parents=True, exist_ok=True)
 
     rag = load_seed43_rag(args.dataset)
-    use_a = args.arm == 'A'
+    use_a = args.arm in ('A', 'AB')
+    use_b = args.arm in ('B', 'AB')
+    sources = provenance(rag.openie_info) if use_b else {}
+
+    def count_prompt(prompt):
+        payload = {"model": LLM_MODEL, "messages": [{"role": "user", "content": prompt}],
+                   "chat_template_kwargs": {"enable_thinking": False}}
+        req = Request(TOKENIZER + "/tokenize", json.dumps(payload).encode(), {"Content-Type": "application/json"})
+        with opener.open(req, timeout=180) as resp:
+            return int(json.load(resp)["count"])
     rag.global_config.second_stage_filter_k = 0 if use_a else 40
 
     emb_model = rag.embedding_model
@@ -183,7 +192,7 @@ def run_retrieval_arm(args) -> None:
         'sealed_index_sha256': sha(idx_root / 'SEALED.json'),
         'commit': commit,
         'workers': args.workers,
-        'flags': {'module_a_inmem_reuse': use_a, 'module_b_swap': False, 'second_stage_filter_k': 0 if use_a else 40},
+        'flags': {'module_a_inmem_reuse': use_a, 'module_b_swap': use_b, 'second_stage_filter_k': 0 if use_a else 40},
         'runtime_gold_access': 'none',
         'status': 'running',
         'started_at': time.time(),
@@ -221,6 +230,8 @@ def run_retrieval_arm(args) -> None:
                     'completion_tokens': int(usage['completion_tokens']),
                     'total_tokens': int(usage['total_tokens']),
                     'finish_reason': choice.get('finish_reason'),
+                    'raw_head': text[:160],
+                    'raw_tail': text[-160:],
                     'attempts': attempt + 1,
                 }, elapsed
             except Exception as exc:  # noqa: BLE001
@@ -238,6 +249,7 @@ def run_retrieval_arm(args) -> None:
                     return None
             except Exception:  # noqa: BLE001
                 pass
+        diag: dict = {}
         try:
             q = item['question']
             emb_events: list[dict] = []
@@ -263,7 +275,41 @@ def run_retrieval_arm(args) -> None:
                 passages=''.join(f'Wikipedia Title: {kk.removeprefix("chunk-")}\n\n' for kk in qa_keys),
                 question=q,
             )
+            expected_prompt_tokens = None
+            sel_start = time.perf_counter()
+            if use_b:
+                addition, victims, _ = propose_c11_swaps(retrieved_keys, q, paths, sources, args.k)
+                if addition is not None and victims:
+                    budget_tokens = count_prompt(prompt)
+                    expected_prompt_tokens = budget_tokens
+                    for i in victims:
+                        candidate = list(qa_keys)
+                        candidate[i] = addition
+                        candidate_prompt = render_prompt(candidate, q)
+                        n_tokens = count_prompt(candidate_prompt)
+                        if n_tokens <= budget_tokens:
+                            qa_keys, prompt = candidate, candidate_prompt
+                            expected_prompt_tokens = n_tokens
+                            break
+            selection_sec = time.perf_counter() - sel_start if use_b else 0.0
             answer, qa_usage, qa_sec = call_reader(prompt)
+            diag = {
+                'finish_reason': qa_usage['finish_reason'],
+                'answer_chars': len(answer or ''),
+                'answer_head': (answer or '')[:300],
+                'prompt_tokens': qa_usage['prompt_tokens'],
+                'completion_tokens': qa_usage['completion_tokens'],
+                'max_tokens': 4000,
+            }
+            if qa_usage['prompt_tokens'] <= 0:
+                raise ValueError('Incomplete reader output')
+            if not answer and qa_usage['finish_reason'] == 'stop':
+                raise ValueError('Empty reader output')
+            degenerate = qa_usage['finish_reason'] != 'stop'
+            if degenerate:
+                answer = ''
+            if expected_prompt_tokens is not None and qa_usage['prompt_tokens'] != expected_prompt_tokens:
+                raise ValueError('Tokenizer and reader disagree')
             e2e_sec = time.perf_counter() - t0
             emb_toks = sum(e['input_tokens'] for e in emb_events)
             atomic(item_path, {
@@ -290,13 +336,15 @@ def run_retrieval_arm(args) -> None:
                 'latency': {
                     'retrieval_seconds': round(ret_sec, 6),
                     'qa_seconds': round(qa_sec, 6),
+                    'selection_seconds': round(selection_sec, 6),
                     'end_to_end_seconds': round(e2e_sec, 6),
                 },
                 'runtime_gold_access': 'none',
+                'reader': {'finish_reason': qa_usage['finish_reason'], 'degenerate': degenerate},
             })
             return None
         except Exception as exc:  # noqa: BLE001
-            atomic(out / 'failed' / f'{qid}.json', {'id': qid, 'error': repr(exc)})
+            atomic(out / 'failed' / f'{qid}.json', {'id': qid, 'error': repr(exc), 'diagnostics': diag})
             return qid
 
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
@@ -461,12 +509,15 @@ def main() -> None:
     ap.add_argument('--dataset', choices=DATASETS, required=True)
     ap.add_argument('--stage', choices=('smoke-1', 'smoke-100', 'full'), required=True)
     ap.add_argument('--output', type=Path, required=True)
+    ap.add_argument('--live-swap', action='store_true', help='Execute retrieval, selection and reading within one wall-clock request')
     ap.add_argument('--source', type=Path, help='Frozen H0 (for B) or A (for AB) output dir')
     ap.add_argument('--k', type=int, default=5)
     ap.add_argument('--workers', type=int, default=10)
     args = ap.parse_args()
 
-    if args.arm in ('H0', 'A'):
+    if args.live_swap and args.source is not None:
+        ap.error('--live-swap does not accept a replay source')
+    if args.arm in ('H0', 'A') or args.live_swap:
         run_retrieval_arm(args)
     else:
         if args.source is None:

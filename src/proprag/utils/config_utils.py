@@ -234,6 +234,18 @@ class BaseConfig:
         if self.save_dir is None: # If save_dir not given
             if self.dataset is None: self.save_dir = 'outputs' # running freely
             else: self.save_dir = os.path.join('outputs', self.dataset) # customize your dataset's output dir here
-        with open('openrouter_api_key.txt', 'r') as f:
-            self.api_key = f.read().strip()
+        # Explicit credentials take precedence; local services never depend on
+        # a cwd-relative external-provider key file.
+        from urllib.parse import urlparse
+        local = urlparse(self.llm_base_url or '').hostname in {'localhost', '127.0.0.1', '::1'}
+        if not self.api_key or self.api_key == '<Enter your API key here>':
+            if local:
+                self.api_key = 'EMPTY'
+            else:
+                self.api_key = os.environ.get('OPENAI_API_KEY')
+                if not self.api_key and os.path.isfile('openrouter_api_key.txt'):
+                    with open('openrouter_api_key.txt', 'r') as f:
+                        self.api_key = f.read().strip()
+                if not self.api_key:
+                    raise ValueError('Non-local LLM service requires explicit credentials')
         logger.debug(f"Initializing the highest level of save_dir to be {self.save_dir}")

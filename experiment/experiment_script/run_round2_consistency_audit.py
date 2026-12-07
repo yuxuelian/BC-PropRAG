@@ -11,6 +11,7 @@
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import math
@@ -88,6 +89,11 @@ def paired_signflip_p(a: np.ndarray, b: np.ndarray, n_perm: int = 50000, seed: i
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=OUT_DIR / "round2_verified.json")
+    args = parser.parse_args()
+    if args.output.exists():
+        parser.error("output already exists; choose a new path")
     plans = json.loads((STAGE2_DIR / 'stage2_plans.json').read_text())
 
     # Load fresh LLM eval cache from jsonl
@@ -122,8 +128,8 @@ def main() -> None:
                         eval_cache[k] = {
                             'key': k,
                             'answer': rec['answer'],
-                            'prompt_tokens': int(llm_c.get('input_tokens', 0)),
-                            'completion_tokens': int(llm_c.get('output_tokens', 0)),
+                            'prompt_tokens': int(llm_c['input_tokens'] if 'input_tokens' in llm_c else llm_c['prompt_tokens']),
+                            'completion_tokens': int(llm_c['output_tokens'] if 'output_tokens' in llm_c else llm_c['completion_tokens']),
                         }
 
     arm_names = [
@@ -153,7 +159,7 @@ def main() -> None:
 
         # P1-03: verify paragraph IDs for all 8 existing Table-1 methods + 8 new methods = 16 methods
         for bdir, arm in [
-            (FIX_ROOT, 'DenseRAG'), (FINAL_AUDIT, 'DenseRAG_AnchorSwap'),
+            (FIX_ROOT, 'DenseRAG'), (FINAL_AUDIT, 'DenseRAG_Swap'),
             (FIX_ROOT, 'PropRAG_MMR'), (FIX_ROOT, 'HippoRAG2'),
             (BASE_2X2, 'H0'), (BASE_2X2, 'A'), (BASE_2X2, 'B'), (BASE_2X2, 'AB'),
         ]:
@@ -190,6 +196,8 @@ def main() -> None:
                 ac_i = int(g_pids.issubset(pids))
                 er_i = len(g_pids & pids) / max(1, len(g_pids))
                 emb_tok = int(a_recs[qid]['cost']['embedding']['input_tokens'])
+                if ev['prompt_tokens'] <= 0 or ev['completion_tokens'] < 0:
+                    raise ValueError(f'Invalid reader usage: {ds}/{qid}/{a}')
                 tot_tok = emb_tok + ev['prompt_tokens'] + ev['completion_tokens']
                 ems.append(em_i)
                 f1s.append(f1)
@@ -219,7 +227,7 @@ def main() -> None:
                 'F1': round(float(np.mean(f1s)) * 100, 2),
                 'ER@5': round(float(np.mean(ers)) * 100, 2),
                 'AC@5': round(float(acs_a.mean()) * 100, 2),
-                'Tokens': round(float(toks_a.mean()), 2),
+                'Tokens': float(toks_a.mean()),
             }
 
             em_b = int(np.sum((ab_em == 1) & (ems_a == 0)))
@@ -351,7 +359,8 @@ def main() -> None:
         'id_verify': {'ok': id_verify_ok, 'total': id_verify_tot},
         'pcc_valid_paths': pcc_path_counts,
     }
-    atomic(OUT_DIR / 'round2_consistency_audit.json', out)
+    assert id_verify_tot == id_verify_ok == 240000
+    atomic(args.output, out)
     print('=== ID VERIFY ===', out['id_verify'])
     print('=== PCC PATHS ===', out['pcc_valid_paths'])
     print('=== MUSIQUE FIRST50 HOPS ===', out['musique_first50_hops'])
