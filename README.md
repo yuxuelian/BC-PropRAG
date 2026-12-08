@@ -6,8 +6,6 @@
 
 **Budget-Constrained Proposition-Path Retrieval-Augmented Generation**
 
-王兵 · 王开波 · 张兴鹏
-
 西南石油大学 计算机与软件学院
 
 [![Paper](https://img.shields.io/badge/Paper-Manuscript-b31b1b.svg)](#-引用)
