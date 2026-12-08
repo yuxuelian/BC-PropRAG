@@ -3,3 +3,10 @@ experiment
 findings.md
 progress.md
 task_plan.md
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Local credentials
+openrouter_api_key.txt
