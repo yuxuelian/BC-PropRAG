@@ -47,7 +47,7 @@ All **24 AC@5 comparisons** against same-constraint MMR and heuristic baselines 
 ## 🏗️ Architecture
 
 <p align="center">
-  <img src="docs/assets/architecture.png" width="95%" alt="BC-PropRAG architecture">
+  <img src="docs/assets/architecture_en.png" width="95%" alt="BC-PropRAG architecture">
 </p>
 <p align="center"><em>Figure 1. Decoupled offline-index / online-inference architecture of BC-PropRAG.</em></p>
 
@@ -67,7 +67,7 @@ $$
 ### Module B: Budget-Constrained Single-Slot Swap
 
 <p align="center">
-  <img src="docs/assets/swap_mechanism.png" width="95%" alt="Single-slot swap mechanism">
+  <img src="docs/assets/swap_mechanism_en.png" width="95%" alt="Single-slot swap mechanism">
 </p>
 <p align="center"><em>Figure 2. Budget-constrained single-slot evidence swap in Module B (K=5, r=3).</em></p>
 
@@ -150,7 +150,7 @@ Module B selection takes only 0.054 s on average; latency is dominated by retrie
 ### 1. Environment
 
 ```bash
-git clone <this-repo> BC-PropRAG && cd BC-PropRAG
+git clone https://github.com/yuxuelian/BC-PropRAG.git && cd BC-PropRAG
 conda create -n bc-proprag python=3.12 -y && conda activate bc-proprag
 pip install -r requirements.txt
 ```

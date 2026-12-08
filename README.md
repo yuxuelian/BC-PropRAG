@@ -150,7 +150,7 @@ $$
 ### 1. 环境
 
 ```bash
-git clone <this-repo> BC-PropRAG && cd BC-PropRAG
+git clone https://github.com/yuxuelian/BC-PropRAG.git && cd BC-PropRAG
 conda create -n bc-proprag python=3.12 -y && conda activate bc-proprag
 pip install -r requirements.txt
 ```
